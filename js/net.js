@@ -106,6 +106,11 @@ class PeerTransport { // WebRTC through PeerJS; signalling by the free public 0.
         const m = { 'unavailable-id': 'taken', 'peer-unavailable': 'nohost', 'browser-incompatible': 'nolib', webrtc: 'p2p' };
         if (!done) end(m[e.type] || 'signal');
       });
+      // a phone freezes the page while the host is in another app sending the link: get back on the signalling server at once
+      if (asHost && globalThis.document) {
+        const back = () => { if (document.hidden || this.closed || !done || peer.destroyed) return; try { if (!peer.disconnected && peer.socket?._socket?.readyState !== 1) peer.disconnect(); if (peer.disconnected) { this.back = 0; peer.reconnect(); } } catch { /* the backoff below retries */ } };
+        for (const [t, n] of [[document, 'visibilitychange'], [globalThis, 'pageshow'], [globalThis, 'online']]) t.addEventListener(n, () => setTimeout(back, 60));
+      }
       peer.on('disconnected', () => { // signalling lost: live data channels are unaffected, the host just needs to be findable again
         if (this.closed || !asHost || !done) return;
         this.back = Math.min(15000, (this.back || 500) * 2); setTimeout(() => { if (!this.closed && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch { /* retried by next event */ } }, this.back);

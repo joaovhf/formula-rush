@@ -37,6 +37,7 @@ Os testes usaram Chromium sem placa de vídeo. Salvo indicação, rodaram numa �
 | Abertura em 4 qualidades × 5 pistas (antes dos pilotos) | 20 de 20 |
 | 7 corridas seguidas, memória (antes dos pilotos) | Sem vazamento relevante |
 | **Corrida pela internet, 2 máquinas separadas + 4 bots, pelo site público** | Mesma classificação nas duas; 25 ms de atraso |
+| Convite: o amigo só abre o link, sem tocar em nada | Entra sozinho na sala, aparece para o anfitrião e não consegue iniciar corrida |
 
 O teste pela internet pode ser repetido em Actions > Multiplayer pela internet. Nele o desenho fica desligado durante a corrida, porque essas máquinas não têm placa de vídeo.
 

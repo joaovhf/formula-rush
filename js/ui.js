@@ -93,7 +93,7 @@ export class UI {
     if (f && screen === 'tracks') this.h.previewTrack?.(this.setup.trackId);
   }
   _go(s, d) { this.show(s, d); }
-  _back() { const to = (this.screen === 'tracks' || this.screen === 'pilots') && this.data?.from ? this.data.from : BACK[this.screen]; if (!to) return; this._sfx('uiBack'); this._go(to); }
+  _back() { if (this.screen === 'online') this._dropInvite(); const to = (this.screen === 'tracks' || this.screen === 'pilots') && this.data?.from ? this.data.from : BACK[this.screen]; if (!to) return; this._sfx('uiBack'); this._go(to); }
   _frame(title, sub, body, foot, cls = '') {
     const b = attr(h('button', 'back', svg('back')), { type: 'button', 'aria-label': 'Voltar' }); on(b, () => this._back());
     return h('section', 'panel ' + cls, h('header', 'head', b, h('div', '', h('h1', '', title), sub && h('p', '', sub))), h('div', 'body', body), foot && h('footer', 'foot', foot));
@@ -163,7 +163,7 @@ export class UI {
     const play = it('JOGAR', 'Escolha o modo e corra', () => this._go('modes'), 'hero'); play.dataset.auto = 1;
     const fs = document.fullscreenEnabled || document.webkitFullscreenEnabled;
     return h('section', '', (() => { const l = h('div', 'logo'); l.innerHTML = '<b>FORMULA<br>RUSH</b><span>NEO GRAVITY</span>'; return l; })(),
-      h('nav', 'mlist', play, it('MULTIPLAYER', 'Salas privadas com amigos', () => this._go('online')), it('GARAGEM', 'Nave, cores e efeitos', () => this._go('garage')), it('PISTAS', TRACKS.length + ' circuitos', () => this._go('tracks', { from: 'menu', mode: 'race' })), it('CAMPEONATO', 'Grand Prix por pontos', () => this._go('championship')), it('RECORDES', 'Seus melhores tempos', () => this._go('records')), it('CONFIGURAÇÕES', 'Gráficos, som e controles', () => this._go('settings')), it('COMO JOGAR', 'Comandos e técnica', () => this._go('help'))),
+      h('nav', 'mlist', play, it('MULTIPLAYER', this.h.net?.room ? 'Você está na sala ' + this.h.net.room.code : 'Salas privadas com amigos', () => this._go('online')), it('GARAGEM', 'Nave, cores e efeitos', () => this._go('garage')), it('PISTAS', TRACKS.length + ' circuitos', () => this._go('tracks', { from: 'menu', mode: 'race' })), it('CAMPEONATO', 'Grand Prix por pontos', () => this._go('championship')), it('RECORDES', 'Seus melhores tempos', () => this._go('records')), it('CONFIGURAÇÕES', 'Gráficos, som e controles', () => this._go('settings')), it('COMO JOGAR', 'Comandos e técnica', () => this._go('help'))),
       h('div', 'pilot', h('b', '', p.look?.plate || p.name || 'PILOTO'), h('span', '', 'Nível ' + lvl), h('span', '', fmtN(p.credits) + ' créditos'), fs && on(attr(h('button', 'iconb', svg('full')), { type: 'button', 'aria-label': 'Tela cheia' }), () => this._full())));
   }
   _full() { const d = document, e = d.documentElement; try { const r = d.fullscreenElement ? d.exitFullscreen() : (e.requestFullscreen || e.webkitRequestFullscreen).call(e); r?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch?.(() => this.toast('Tela cheia bloqueada neste navegador', 'bad')); } catch { this.toast('Tela cheia indisponível', 'bad'); } }
@@ -222,14 +222,34 @@ export class UI {
   // ---------- online ----------
   _bindNet() {
     const n = this.h.net; if (!n || n === this.netRef) return; this.netRef = n;
-    const re = () => { if (this.screen === 'online') this._drawOnline(); };
+    const re = () => { this._arrivals(); if (this.screen === 'online') this._drawOnline(); };
     n.on('room', re); n.on('status', s => { this.netStatus = typeof s === 'string' ? s : s?.text || s?.message || ''; if (this._stEl) this._stEl.textContent = this.netStatus; });
     n.on('error', e => { this._netErr(e); }); n.on('closed', r => { const t = typeof r === 'string' ? r : r?.reason || r?.message || 'A sala foi encerrada.'; this.toast(t, 'bad'); re(); });
   }
-  _netErr(e) { const t = typeof e === 'string' ? e : e?.message || 'Falha de conexão.'; this.busy = false; this.netErrText = t; if (this.screen === 'online') this._drawOnline(true); else this.toast(t, 'bad'); }
-  openJoin(code) { this.joinCode = String(code || '').toUpperCase().slice(0, 12); this.show('online'); }
+  _netErr(e) { if (this.invite) return; const t = typeof e === 'string' ? e : e?.message || 'Falha de conexão.'; this.busy = false; this.netErrText = t; if (this.screen === 'online') this._drawOnline(true); else this.toast(t, 'bad'); }
+  // An invite link goes straight into the room. While the host is unreachable it keeps knocking instead of offering other ways to play.
+  openJoin(code) { this.joinCode = String(code || '').toUpperCase().slice(0, 12); this.invite = { code: this.joinCode, msg: 'Entrando na sala…' }; this.show('online'); this._knock(this.invite); }
+  async _knock(I) {
+    this._bindNet(); I.dead = false; const wait = { nohost: 'Procurando o anfitrião. Se ele saiu do jogo para mandar o link, peça para voltar à página da sala.', racing: 'A corrida desta sala já começou. Você entra assim que ela terminar.', full: 'A sala está cheia. Tentando de novo…' };
+    while (this.invite === I && !this.h.net.room) {
+      try { await this.h.net.joinRoom(I.code, this._me()); if (this.invite !== I) return; this.invite = null; this._sfx('ring'); this._drawOnline(true); return; } catch (e) {
+        if (this.invite !== I || e?.code === 'cancel') return; if (['badcode', 'banned', 'version', 'nolib', 'artifact'].includes(e?.code)) { I.msg = e.message; I.dead = true; this._drawOnline(true); return; }
+        I.msg = wait[e?.code] || (e?.message || 'Falha de conexão.') + ' Tentando de novo…'; this._drawOnline(true); await new Promise(r => setTimeout(r, 3000));
+      }
+    }
+  }
+  _dropInvite() { if (!this.invite) return; this.invite = null; this.joinCode = ''; if (!this.h.net?.room) try { this.h.net?.reset(); } catch { /* nothing open */ } }
+  _nameRow(after) {
+    const nm = attr(h('input', 'txt'), { type: 'text', maxlength: 12, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Seu nome de piloto' }); nm.value = this._me().name;
+    on(nm, () => { const v = nm.value.toUpperCase().slice(0, 12).trim() || 'PILOTO'; this.h.profile.name = v; this.h.setLook?.({ ...this.h.profile.look, plate: v }); this._save(); after?.(); }, 'input'); return h('div', 'row nmrow', h('label', '', 'Seu nome'), nm);
+  }
+  // tell everyone in the room, on any screen, who came in
+  _arrivals() {
+    const R = this.h.net?.room, old = this._crew; this._crew = R && new Map(R.players.map(p => [p.id, p.name])); if (!R || !old || this._crewCode !== R.code) { this._crewCode = R?.code; return; }
+    for (const p of R.players) if (!old.has(p.id) && p.id !== R.myId) { this.toast(p.name + ' entrou na sala', 'good'); this._sfx('ring'); }
+  }
   _online() { this._onBody = h('div', 'obody'); this._onKey = ''; this.netErrText = ''; const f = this._frame('MULTIPLAYER', 'Corra com amigos por código ou link', this._onBody, null, 'wide'); queueMicrotask(() => this._drawOnline(true)); return f; }
-  _me() { const L = { ...DEFAULT_LOOK, ...(this.h.profile.look || {}) }; return { name: L.plate || this.h.profile.name || 'PILOTO', look: L }; }
+  _me() { const q = this.h.profile; if (!q.name || q.name === 'PILOTO') { q.name = 'PILOTO ' + (10 + Math.random() * 90 | 0); this.h.setLook?.({ plate: q.name }); this._save(); } const L = { ...DEFAULT_LOOK, ...(this.h.profile.look || {}) }; return { name: L.plate || this.h.profile.name || 'PILOTO', look: L }; }
   async _net(fn) {
     this._bindNet(); if (!this.h.net) { this._netErr('O módulo de rede ainda não carregou. Aguarde alguns segundos e tente de novo.'); return; }
     this.busy = true; this.netErrText = ''; this._drawOnline(true); try { await fn(this.h.net); } catch (e) { this.busy = false; this._netErr(e); return; } this.busy = false; if (this.screen === 'online') this._drawOnline(true);
@@ -245,15 +265,20 @@ export class UI {
   _drawOnline(force) {
     const B = this._onBody; if (!B || this.screen !== 'online') return; const R = this.h.net?.room;
     const key = JSON.stringify(R ? { ...R, players: R.players.map(p => ({ ...p, ping: 0, look: p.look?.color + '/' + p.look?.pilot })) } : 0);
-    if (!force && key === this._onKey) { for (const p of R?.players || []) { const n = B.querySelector(`[data-ping="${CSS.escape(p.id)}"]`); if (n) n.textContent = this._ping(p); } return; } this._onKey = key;
+    const typing = R && B.contains(document.activeElement) && document.activeElement.matches?.('.lobname input'); if (typing && key !== this._onKey) { clearTimeout(this._reT); this._reT = setTimeout(() => this._drawOnline(), 700); }
+    if (!force && (typing || key === this._onKey)) { for (const p of R?.players || []) { const n = B.querySelector(`[data-ping="${CSS.escape(p.id)}"]`); if (n) n.textContent = this._ping(p); } return; } this._onKey = key;
     const err = this.netErrText && attr(h('p', 'err', this.netErrText), { role: 'alert' }); this._stEl = h('span', '', this.netStatus || (R ? 'Conectado' : this.busy ? 'Conectando…' : this.h.net ? 'Pronto para conectar' : 'Carregando rede…'));
     const st = h('div', 'nst' + (R ? ' ok' : ''), h('i'), this._stEl, R?.transport && h('em', '', String(R.transport)));
+    if (!R && this.invite) {
+      const I = this.invite, box = B.querySelector('.invite'); if (box && !I.dead && !box.dataset.dead) { box.querySelector('.knock').textContent = I.msg; return; } // keep the name field alive while retrying
+      const act = h('div', 'ract', I.dead && this._btn('TENTAR DE NOVO', () => { I.msg = 'Entrando na sala…'; this._drawOnline(true); this._knock(I); }, 'primary big'), this._btn('DESISTIR DO CONVITE', () => { this._dropInvite(); history.replaceState?.(null, '', location.pathname); this._drawOnline(true); }, 'ghost'));
+      B.replaceChildren(h('div', 'invite', h('small', '', 'Convite para a sala'), h('b', 'rcode', I.code), h('p', I.dead ? 'err' : 'knock', I.msg), this._nameRow(), act)); if (I.dead) B.firstChild.dataset.dead = 1; return;
+    }
     if (!R) {
       const C = this.room, code = attr(h('input', 'txt code'), { type: 'text', maxlength: 12, placeholder: 'CÓDIGO', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Código da sala' }); code.value = this.joinCode; on(code, () => { this.joinCode = code.value = code.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, 'input');
       const join = () => { const c = this.joinCode.trim(); if (!c) { code.focus(); return; } this._net(n => n.joinRoom(c, this._me())); }; on(code, e => { if (e.key === 'Enter') join(); }, 'keydown');
       const jb = this._btn(this.busy ? 'CONECTANDO…' : 'ENTRAR', join, this.joinCode ? 'primary' : ''), cb = this._btn(this.busy ? 'CONECTANDO…' : 'CRIAR SALA', () => this._net(n => n.createRoom({ ...this._me(), config: { ...C } })), 'primary big'); jb.disabled = cb.disabled = this.busy;
-      const nm = attr(h('input', 'txt'), { type: 'text', maxlength: 12, autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Seu nome de piloto' }); nm.value = this._me().name; on(nm, () => { const v = nm.value.toUpperCase().slice(0, 12).trim() || 'PILOTO'; this.h.profile.name = v; this.h.setLook?.({ ...this.h.profile.look, plate: v }); this._save(); }, 'input');
-      B.replaceChildren(st, ...(err ? [err] : []), h('div', 'row nmrow', h('label', '', 'Seu nome'), nm), h('div', 'join', h('h2', '', 'Entrar em uma sala'), h('div', '', code, jb)), h('div', 'mk', h('h2', '', 'Criar sala'), h('div', 'setup', h('div', 'tcol', this._trackPick(() => C.trackId, v => { C.trackId = v; })), h('div', '', this._roomCfg(C, p => Object.assign(C, p)), h('div', 'mkf', cb))))); return;
+      B.replaceChildren(st, ...(err ? [err] : []), this._nameRow(), h('div', 'join', h('h2', '', 'Entrar em uma sala'), h('div', '', code, jb)), h('div', 'mk', h('h2', '', 'Criar sala'), h('div', 'setup', h('div', 'tcol', this._trackPick(() => C.trackId, v => { C.trackId = v; })), h('div', '', this._roomCfg(C, p => Object.assign(C, p)), h('div', 'mkf', cb))))); return;
     }
     const C = { ...R.config }, me = R.players.find(p => p.id === R.myId), others = R.players.filter(p => !p.isHost), allReady = others.every(p => p.ready), upd = p => { Object.assign(C, p); try { this.h.net.setConfig(p); } catch (e) { this._netErr(e); } };
     this._accent(C.trackId); const codeEl = h('b', 'rcode', R.code), linkEl = h('span', 'rlink', R.link || '');
@@ -264,7 +289,7 @@ export class UI {
     let two = false; const leave = this._btn('SAIR DA SALA', (e, b) => { if (!two && R.players.length > 1) { two = true; b.lastChild.textContent = 'CONFIRMAR SAÍDA'; return; } try { this.h.net.leave(); } catch { /* already gone */ } this.netStatus = ''; this._drawOnline(true); }, 'ghost');
     const main = R.isHost ? this._btn('INICIAR CORRIDA', () => this.h.startOnline?.(), 'primary big') : this._btn(me?.ready ? 'CANCELAR PRONTO' : 'ESTOU PRONTO', () => this.h.net.setReady(!me?.ready), (me?.ready ? '' : 'primary') + ' big');
     const d = trackById(C.trackId), cfg = R.isHost ? [h('div', 'tcol', this._trackPick(() => C.trackId, v => upd({ trackId: v }))), this._roomCfg(C, upd, R.players.length)] : [h('div', 'ro', this._outline(d.id, 'big'), h('h2', '', d.name), h('p', '', `${modeById(C.mode).name} · ${C.laps} ${C.laps > 1 ? 'voltas' : 'volta'} · ${C.total} participantes · ${C.bots} bots (${BOT_LEVELS[C.level]?.name})`))];
-    B.replaceChildren(st, ...(err ? [err] : []), h('div', 'rtop', h('div', '', h('small', '', 'Código da sala'), codeEl), h('div', 'rbtn', this._btn('Copiar código', () => this._copy(R.code, 'Código copiado', codeEl), '', 'copy'), R.link && this._btn('Copiar link', () => this._copy(R.link, 'Link copiado', linkEl), '', 'link')), R.link && linkEl), h('div', 'setup', h('div', '', h('ol', 'slots', slots), h('div', 'ract', main, leave), R.isHost && others.length > 0 && !allReady && h('p', 'hint', 'Nem todos estão prontos. Você ainda pode iniciar.')), h('div', '', cfg)), h('h2', 'ph', 'Seu piloto'), this._pilotPick(() => { const y = B.scrollTop; try { this.h.net.setProfile(this._me()); } catch { /* offline */ } B.scrollTop = y; }));
+    B.replaceChildren(st, ...(err ? [err] : []), h('div', 'rtop', h('div', '', h('small', '', 'Código da sala'), codeEl), h('div', 'rbtn', this._btn('Copiar código', () => this._copy(R.code, 'Código copiado', codeEl), '', 'copy'), R.link && this._btn('Copiar link', () => this._copy(R.link, 'Link copiado', linkEl), '', 'link')), R.link && linkEl), h('div', 'setup', h('div', '', h('ol', 'slots', slots), h('div', 'ract', main, leave), h('p', 'hint', !R.isHost ? 'Só o anfitrião inicia a corrida. Toque em ESTOU PRONTO e aguarde.' : !others.length ? 'Ninguém entrou ainda. Quem abrir o link aparece nesta lista.' : allReady ? 'Todos prontos.' : 'Nem todos estão prontos. Você ainda pode iniciar.')), h('div', '', cfg)), h('div', 'lobname', this._nameRow(() => { clearTimeout(this._nmT); this._nmT = setTimeout(() => { try { this.h.net.setProfile(this._me()); } catch { /* offline */ } }, 500); })), h('h2', 'ph', 'Seu piloto'), this._pilotPick(() => { const y = B.scrollTop; try { this.h.net.setProfile(this._me()); } catch { /* offline */ } B.scrollTop = y; }));
   }
   _ping(p) { return p.ping > 0 ? Math.round(p.ping) + ' ms' : p.id === this.h.net?.room?.myId ? '' : '…'; }
 

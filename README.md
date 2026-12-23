@@ -70,6 +70,7 @@ node tests/flow.cjs saida                 # menu > garagem > corrida > resultado
 node tests/online-game.cjs relay|webrtc   # corrida online completa em dois navegadores
 node tests/pilots.cjs saida [mobile]      # tela de pilotos, pegar item, usar poder
 node tests/release-check.cjs            # o pacote publicado abre e corre
+node tests/invite.cjs                  # convidado abre o link e entra sozinho na sala
 node tests/net-e2e.cjs relay webrtc local claude
 ```
 

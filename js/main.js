@@ -98,6 +98,7 @@ async function launch(cfg, { online = null } = {}) {
   } catch (e) { console.error(e); ui.hideLoading(); ui.show('menu'); ui.event('notice', { text: 'Falha ao carregar a corrida: ' + e.message, kind: 'bad' }); } finally { busy = false; }
 }
 function startRace(c) {
+  if (net.room) { ui.show('online'); ui.toast(net.room.isHost ? 'Você está numa sala. Inicie por aqui ou saia dela para correr sozinho.' : 'Você está numa sala. Aguarde o anfitrião iniciar ou saia dela para correr sozinho.', 'bad'); return; }
   lastCfg = { ...c }; gp = null; const seed = Math.random() * 1e9 | 0;
   if (c.mode === 'gp') { gp = { round: 0, level: c.level, bots: Math.max(3, c.bots || 7), laps: c.laps || 2, order: TRACKS.map(t => t.id), field: null, pts: {} }; gp.field = makeBots(gp.bots, gp.level, seed); return gpRace(); }
   const bots = c.mode === 'time' || c.mode === 'free' ? 0 : c.mode === 'elim' ? Math.max(3, c.bots) : c.bots; const list = makeBots(bots, c.level, seed); list.splice(Math.ceil(list.length * .7), 0, localEntry());
