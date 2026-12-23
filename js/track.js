@@ -185,7 +185,7 @@ export class Track {
   // branch lane centre/height at s, or null. A branch peels off the main ribbon, runs beside it and rejoins.
   branchAt(br, s) {
     const u = this.wrap(s - br.s0), L = br.s1 - br.s0; if (u > L) return null;
-    const e = Math.min(90, L * .3), k = smooth(u / e) * smooth((L - u) / e), in0 = this.widthAt(s) / 2 - br.w / 2;
+    const e = Math.min(180, L * .44), k = smooth(u / e) * smooth((L - u) / e), in0 = this.widthAt(s) / 2 - br.w / 2;
     return { x: br.side * (in0 + (br.off - in0) * k), y: br.h * smooth((k - .5) * 2), w: br.w, k };
   }
   // moving obstacle offset at race time t

@@ -51,7 +51,9 @@ export function stepShip(sh, dt, W) {
   let cx = 0, hw = f.w / 2, h0 = 0, lo = -hw, hi = hw, lane = 0, dh = 0;
   for (let i = 0; i < tr.branches.length; i++) {
     const br = tr.branches[i]; if (!tr.inRange(sh.s, br.s0, br.s1)) continue;
-    const b = tr.branchAt(br, sh.s), side = br.side, inner = b.x * side - b.w / 2, onB = inner < hw ? x * side > hw : sh.lane === i + 1;
+    const b = tr.branchAt(br, sh.s), side = br.side, inner = b.x * side - b.w / 2, xs = x * side,
+      // while the ribbons overlap, leaning into the fork commits to it; once apart the lane is fixed
+      onB = inner < hw ? xs > hw || (xs > inner + .8 && (sh.lane === i + 1 || sh.steer * side > .2 || sh.vel.dot(f.R) * side > 7)) : sh.lane === i + 1;
     if (onB) { lane = i + 1; cx = b.x; const b2 = tr.branchAt(br, sh.s + 1) || b; dh = b2.y - b.y; h0 = b.y; lo = b.x - b.w / 2; hi = b.x + b.w / 2; }
     if (inner < hw) { if (side > 0) { lo = -hw; hi = Math.max(hw, b.x + b.w / 2); } else { hi = hw; lo = Math.min(-hw, b.x - b.w / 2); } }
   }
