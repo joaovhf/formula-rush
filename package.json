@@ -1,0 +1,3 @@
+{ "name":"formula-rush-neo-gravity","version":"1.0.0","private":true,"type":"module",
+  "scripts":{"start":"node server/static.js","relay":"node server/relay.js","test":"node tests/run.js"},
+  "dependencies":{"ws":"^8.18.0"} }
