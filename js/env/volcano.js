@@ -16,7 +16,7 @@ export default function volcano(ctx) {
       float cr=smoothstep(.085,.0,n3.b+(n2.r-.5)*.07)*smoothstep(.35,.6,n1.g)*smoothstep(240.,20.,hY); col+=mix(vec3(1.3,.13,.01),vec3(4.,1.2,.2),cr)*cr*(.8+.3*sin(uTime*.7+vW.x*.02));
       vec2 vd=vW.xz-uV0.xz; float vr=length(vd); if(vr<1500.){ float a=atan(vd.y,vd.x); float m=texture2D(uN,vec2(a*.42+n1.r*.045*smoothstep(60.,900.,vr),vr*.00022)).r; float st=smoothstep(.075,.0,abs(m-.5)+vr*.00003)*smoothstep(1500.,700.,vr)*smoothstep(.92,.7,g.y+.0); st=max(st,smoothstep(165.,95.,vr)); float fl=.6+.8*texture2D(uN,vec2(a*3.,vr*.004-uTime*.035)).r; col+=mix(vec3(1.7,.2,.015),vec3(5.,1.6,.3),st*fl)*st*fl*1.3; col+=vec3(1.,.2,.03)*exp(-abs(m-.5)*16.)*.16*smoothstep(1500.,200.,vr); }`.replace(/uV0/g, 'uV') , });
   tm.fragmentShader = tm.fragmentShader.replace('varying vec3 vW', 'uniform vec3 uV; varying vec3 vW');
-  const T = ctx.terrain({ R: 4000, n: 210, height, mat: tm, slope: .8, flat: 72, under: 28 });
+  const T = ctx.terrain({ R: 4000, n: 210, height, mat: tm, slope: .8, flat: 80, under: 36 });
   ctx.plane(7600, LY, ctx.mat({ head: LAVA, frag: `col=lava(vW.xz,uTime); col+=skyAt(reflect(V,N),2.)*.12;` }));
 
   // --- basalt columns (organ pipes) in stepped clusters
@@ -41,9 +41,6 @@ export default function volcano(ctx) {
   const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.BufferAttribute(fp, 3)); fg.setAttribute('aV', new THREE.BufferAttribute(fv, 4));
   const fm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime }, vertexShader: `uniform float uTime; attribute vec4 aV; varying float vT; void main(){ float t=fract(uTime*.09+aV.w)*11.; vT=t/11.; vec3 p=position+aV.xyz*t+vec3(0.,-24.*t*t,0.); vec4 v=viewMatrix*vec4(p,1.); gl_Position=projectionMatrix*v; gl_PointSize=clamp(9000.*(1.-vT*.6)/-v.z,1.5,9.); }`, fragmentShader: `varying float vT; void main(){ float d=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(mix(vec3(6.,2.6,.6),vec3(2.4,.25,.02),vT),smoothstep(1.,.1,d)*(1.-vT)); }` });
   const fpnt = new THREE.Points(fg, fm); fpnt.frustumCulled = false; fpnt.name = 'fountain'; fpnt.renderOrder = 2; ctx.group.add(fpnt); ctx.disp.push(fg, fm);
-  // --- lava falls pouring from the canyon rim
-  const lf = kind(new THREE.CylinderGeometry(.5, .62, 1, 12, 6, true, 0, Math.PI).toNonIndexed(), 0), ll = []; for (let t = 0; t < 3000 && ll.length < 12; t++) { const s = ctx.R(ctx.track.length), f = ctx.track.frame(s), off = (ctx.rng() < .5 ? -1 : 1) * ctx.R(150, 420), x = f.p.x + f.R.x * off, z = f.p.z + f.R.z * off, y = T.at(x, z), e = 26, gx = T.at(x + e, z) - T.at(x - e, z), gz = T.at(x, z + e) - T.at(x, z - e), sl = Math.hypot(gx, gz) / (2 * e); if (sl < .75 || y < LY + 45 || !ctx.clear(x, z, 30, y + 10)) continue; const w = ctx.R(14, 30), h = y - LY + 14; ll.push({ m: M4(x - gx / sl / 52 * 20, LY + h / 2 - 4, z - gz / sl / 52 * 20, w, h, w * .8, Math.atan2(-gx, -gz) - Math.PI / 2) }); }
-  ctx.inst(lf, ctx.mat({ side: THREE.DoubleSide, frag: `vec2 q=vec2(vUv.x*1.1+vA.x,vUv.y*vS.y*.006+uTime*.10); float n=texture2D(uN,q*vec2(1.,.7)).r*.6+texture2D(uN,q*vec2(4.,1.4)+uTime*.05).g*.5; float e=smoothstep(0.,.16,vUv.x)*smoothstep(1.,.84,vUv.x); col=mix(vec3(.6,.05,.004),vec3(5.,1.7,.32),smoothstep(.32,.8,n*e+.12*e));` }), ll, 'lavafalls'); lf.dispose();
   ctx.motes({ count: 1500, box: 130, size: .17, vel: [3, 7, 2], wob: 5, color: 0xff6a18, hdr: 4.5, flick: .7 });
   ctx.motes({ count: 700, box: 120, size: .3, vel: [4, -1.6, 2], wob: 4, color: 0x6b5a55, hdr: .5, add: false });
 }

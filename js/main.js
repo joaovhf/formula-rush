@@ -132,18 +132,19 @@ function startOnline() {
   const nb = clamp(Math.max(c.bots | 0, c.mode === 'elim' ? 1 : 0), 0, Math.max(0, c.total - hum.length)), bots = makeBots(nb, c.level, seed).map(b => ({ ...b, owner: r.myId, cls: b.look.cls }));
   const list = [...bots, ...hum.map(p => ({ id: p.id, name: p.name, look: { ...p.look, plate: p.name }, isBot: false, owner: p.id, cls: p.look.cls }))]; const rr = rngFrom(seed); list.sort(() => rr() - .5); net.start({ participants: list, config: c, seed });
 }
-function resumeAt(p) { const w = world, s = w?.race.local, q = p.ships?.find(x => x.id === s?.id); if (!q) return; placeShip(s, w.track, q.s, clamp(q.x, -8, 8), 0); s.prog = q.lap * w.track.length + q.s; s.maxLap = s.lap = Math.max(0, q.lap); s.score = q.score || 0; s.fx.phase = 3; w.cam.reset(); w.rejoin = true; }
+function resumeAt(p) { const w = world, s = w?.race.local, q = p.ships?.find(x => x.id === s?.id); if (!q) return; placeShip(s, w.track, q.s, clamp(q.x, -8, 8), 0); s.prog = q.lap * w.track.length + q.s; s.maxLap = s.lap = Math.max(0, q.lap); s.score = q.score || 0; s.fx.phase = 3; w.cam.reset(); w.rejoin = true; for (const e of p.events || []) netEvent(e); }
 function onlineCfg(p) { const me = net.room.myId; return { trackId: p.config.trackId, laps: p.config.laps, mode: p.config.mode, ability: lastCfg?.ability || 0, seed: p.seed, participants: p.participants.map(q => ({ ...q, level: q.level ?? p.config.level, isLocal: q.id === me, isRemote: (q.owner || q.id) !== me })) }; }
 net.on('start', p => { pendingGo = null; gp = null; const go = () => busy ? setTimeout(go, 100) : launch(onlineCfg(p), { online: p }); go(); });
 net.on('go', p => { pendingGo = p.startAt; if (world?.online && world.count) world.count.at = p.startAt; });
 net.on('resync', p => { if (!p?.participants || world?.online && !world.lost) return; pendingGo = p.startAt; const go = () => busy ? setTimeout(go, 100) : launch(onlineCfg(p), { online: p }).then(() => resumeAt(p)); go(); });
 net.on('states', m => { const w = world; if (!w?.online) return; for (const q of m.ships) { const s = w.shipById.get(q.id); if (!s || !s.isRemote) continue; let i = w.interp.get(s.id); if (!i) w.interp.set(s.id, i = new RemoteInterp()); i.push(q); } });
-net.on('event', m => {
-  const w = world; if (!w?.online || !m.data) return; const s = w.shipById.get(m.data.id); if (!s || !s.isRemote) return;
+function netEvent(m) {
+  const w = world; if (!w?.online || !m?.data) return; const s = w.shipById.get(m.data.id); if (!s) return;
+  if (m.type === 'elim') { if (w.race.remoteRules) w.race.eliminate(s); return; } if (!s.isRemote) return;
   if (m.type === 'ability') w.race.useAbility(s, clamp(m.data.index | 0, 0, 5), true);
   else if (m.type === 'finish' && Number.isFinite(m.data.time)) { s.bestLap = m.data.best || null; s.score = m.data.score || s.score; w.race.finish(s, m.data.time); }
-});
-net.on('event', m => { const w = world; if (w?.online && m.type === 'elim' && w.race.remoteRules) { const s = w.shipById.get(m.data?.id); if (s) w.race.eliminate(s); } });
+}
+net.on('event', netEvent);
 net.on('peerLeft', p => { const w = world; ui?.event('net', { text: (p?.name || 'Um piloto') + ' caiu. Aguardando reconexão.' }); if (!w?.online || !net.room?.isHost) return; const s = w.shipById.get(p.id); if (s && s.isRemote && !s.finished) { s.isRemote = false; s.takeover = true; s.fwd.copy(s.f.T); s.up.copy(s.f.N); s.pos.copy(s.rpos); s.driver = new BotDriver(s, w.track, 1); } });
 net.on('peerBack', p => { const w = world; ui?.event('net', { text: (p?.name || 'Piloto') + ' voltou.' }); const s = w?.shipById.get(p?.id); if (s?.takeover) { s.takeover = false; s.isRemote = true; s.driver = null; w.interp.delete(s.id); } });
 net.on('closed', r => { const w = world; if (w?.online) { w.online = null; for (const s of w.race.ships) if (s.isRemote) { s.isRemote = false; s.driver ||= new BotDriver(s, w.track, s.level ?? 2); s.fwd.copy(s.f.T); s.up.copy(s.f.N); } w.race.remoteRules = false; ui.event('net', { text: 'Conexão perdida. A corrida segue contra bots.' }); } });

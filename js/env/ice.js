@@ -7,8 +7,8 @@ export default function ice(ctx) {
   const { U, c, D, low } = ctx, LY = ctx.minY - 46; U.uFog.value.set(.00034, LY, 18, .0011); U.uFogC.value.setRGB(.13, .30, .42);
   const height = (x, z, d) => { const r = Math.hypot(x - c.x, z - c.z), far = sstep(ctx.rad * .8, 2500, r), lake = sstep(.40, .56, fbm(x * .0019 + 4, z * .0019 + 9, 3) + sstep(150, 520, d) * .16);
     const m = ridged(x * .0011 + 7, z * .0011 + 3, 4), s = ridged(x * .0042, z * .0042, r < 1300 ? 4 : 2), l = fbm(x * .013, z * .013, 3); return LY - 16 + lake * (22 + s * 62 + l * 9) + sstep(130, 800, d) * m * 330 * lake + far * (m * 920 + 60) ; };
-  const tm = ctx.mat({ frag: `vec3 gn=N; vec3 n1=texture2D(uN,vW.xz*.006).rgb, n2=texture2D(uN,vW.xz*.031).rgb; vec3 tr=triN(vW*vec3(.007,.011,.007),gn); float det=smoothstep(1800.,200.,dist);
-      N=normalize(N+vec3(n1.r-.5+(n2.r-.5)*.6*det,0.,n1.g-.5+(n2.g-.5)*.6*det)*.75); float sl=N.y+(n1.r-.5)*.28; float snow=smoothstep(.62,.80,sl), rock=smoothstep(.60,.42,sl)*smoothstep(.38,.6,tr.r);
+  const tm = ctx.mat({ frag: `vec3 gn=N; vec3 n1=texture2D(uN,vW.xz*.006).rgb, n2=texture2D(uN,vW.xz*.031).rgb; vec3 wq=triN(vW*.00173+.37,gn); vec3 tr=triN(vW*vec3(.0061,.0037,.0061)+(wq-.5)*1.1,gn)*.65+wq.gbr*.35; float det=smoothstep(1800.,200.,dist);
+      N=normalize(N+vec3(n1.r-.5+(n2.r-.5)*.6*det,0.,n1.g-.5+(n2.g-.5)*.6*det)*.75); float sl=N.y+(n1.r-.5)*.28; float snow=smoothstep(.62,.80,sl), rock=smoothstep(.60,.42,sl)*smoothstep(.46,.62,tr.r);
       vec3 icec=mix(vec3(.10,.40,.62),vec3(.45,.82,.95),tr.g); vec3 sn=vec3(.80,.88,.97); float ndl=max(0.,dot(N,uSun)*.75+.25);
       vec3 ci=lit(icec*.55,N,.1)+vec3(.0,.10,.19)*(.15+tr.g*tr.g*1.4); float fr=pow(1.-max(0.,-dot(N,V)),4.); ci+=skyAt(reflect(V,N),1.5)*(.22+.7*fr)+uSunC*pow(max(0.,dot(reflect(V,N),uSun)),50.)*.9;
       float strat=smoothstep(.35,.7,tr.b*.6+n2.g*.4); vec3 cr=lit(mix(vec3(.05,.06,.08),vec3(.15,.17,.21),strat),N,.1);
@@ -17,7 +17,7 @@ export default function ice(ctx) {
       vec2 sp=floor(vW.xz*5.); float sk=step(.994,h21(sp))*pow(max(0.,sin(h21(sp+9.)*60.+dot(V,vec3(31.,17.,23.)))),6.); cs+=sk*vec3(1.6,2.,2.4)*smoothstep(130.,20.,dist);
       #endif
       col=mix(ci,cr,rock*.9); col=mix(col,cs,snow);` });
-  const T = ctx.terrain({ R: 4000, n: 210, height, mat: tm, slope: .62, flat: 70, under: 26 });
+  const T = ctx.terrain({ R: 4000, n: 210, height, mat: tm, slope: .62, flat: 78, under: 35 });
 
   // frozen lake with real aurora reflections and deep cracks
   ctx.plane(7000, LY, ctx.mat({ head: `${THEMES.ice.fn}`, frag: `vec2 p=vW.xz; vec4 a=texture2D(uN,p*.0052), b=texture2D(uN,p*.021+a.rg*.05); float cr=smoothstep(.07,.0,a.b)*.8+smoothstep(.05,.0,b.b)*.4*smoothstep(700.,100.,dist); float fz=smoothstep(.52,.72,texture2D(uN,p*.0028).g);

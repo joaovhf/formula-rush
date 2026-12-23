@@ -85,7 +85,7 @@ export class Ctx {
   mat({ vert = '', head = '', frag, uniforms = {}, defines = {}, transparent = false, add = false, side = THREE.FrontSide, fog = true, post = '', world = '' }) {
     const m = new THREE.ShaderMaterial({
       uniforms: { ...this.U, ...uniforms }, defines: { ...defines, ...(this.low ? { LQ: 1 } : {}) }, transparent: transparent || add, depthWrite: !(transparent || add), side, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
-      vertexShader: `uniform float uTime; attribute float aK; attribute vec4 iA; varying vec3 vW,vN,vL,vS; varying vec2 vUv; varying vec4 vA; varying float vK;
+      vertexShader: `uniform float uTime; attribute float aK; attribute vec4 iA; varying vec3 vW,vN,vL,vS; varying vec2 vUv; flat varying vec4 vA; varying float vK;
         ${head.includes('//V') ? head : ''}
         void main(){ vec3 p=position,n=normal; mat4 M=modelMatrix; vA=vec4(0.); vK=aK; vUv=uv;
         #ifdef USE_INSTANCING
@@ -94,7 +94,7 @@ export class Ctx {
         vS=vec3(length(M[0].xyz),length(M[1].xyz),length(M[2].xyz));
         ${vert}
         vL=p; vec4 w=M*vec4(p,1.); ${world} vW=w.xyz; vN=normalize(mat3(M)*(n/(vS*vS))); gl_Position=projectionMatrix*viewMatrix*w; ${post} }`,
-      fragmentShader: `${GLSL} varying vec3 vW,vN,vL,vS; varying vec2 vUv; varying vec4 vA; varying float vK; ${head}
+      fragmentShader: `${GLSL} varying vec3 vW,vN,vL,vS; varying vec2 vUv; flat varying vec4 vA; varying float vK; ${head}
         void main(){ vec3 col=vec3(0.); float alpha=1.; vec3 N=normalize(vN); ${side === THREE.DoubleSide ? 'if(!gl_FrontFacing) N=-N;' : ''} vec3 V=normalize(vW-cameraPosition); float dist=distance(vW,cameraPosition);
         ${frag}
         ${fog ? (add ? 'alpha*=exp(-pow(dist*uFog.x,1.6)); col*=alpha; alpha=1.;' : 'col=applyFog(col,vW);') : ''}
