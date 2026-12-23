@@ -80,7 +80,7 @@ function onRace(w, k, s, d) {
     case 'lap': if (me) { const id = w.track.id, r = profile.records[id] ||= {}; const rec = !r.lap || d.time < r.lap; if (rec) { r.lap = d.time; r.splits = w.splits?.slice(); save(); } w.splits = []; ui.event('lap', { n: d.n, time: d.time, best: d.best }); if (rec && (d.n > 0)) ui.event('record', { time: d.time }); audio.play('lap'); } break;
     case 'finalLap': if (me) { ui.event('finalLap', {}); audio.play('warning', .6); } break;
     case 'finish': if (w.online && !s.isRemote) net.sendEvent('finish', { id: s.id, time: d.time, best: s.bestLap, score: s.score }); if (me) finishLocal(w); else if (w.shown) showResults(w); break;
-    case 'eliminated': fxe('explosion', { power: 1.6 }); if (live) audio.play('eliminate', .8); s.view.group.visible = false; if (w.online && net.room?.isHost) net.sendEvent('elim', { id: s.id }); if (live) ui.event('eliminated', { name: s.name }); if (me) finishLocal(w); else if (w.shown) showResults(w); break;
+    case 'eliminated': fxe('explosion', { power: 1.6 }); if (live) audio.play('eliminate', .8); s.view.group.visible = false; s.hidden = true; if (w.online && net.room?.isHost) net.sendEvent('elim', { id: s.id }); if (live) ui.event('eliminated', { name: s.name }); if (me) finishLocal(w); else if (w.shown) showResults(w); break;
   }
 }
 
@@ -199,7 +199,7 @@ function frame(now) {
   cam.cam.updateMatrixWorld(); const f = w.track.frame(s.s, w.frame); glowUniforms.uS.value = s.s; glowUniforms.uRight.value.copy(f.R); glowUniforms.uUp.value.copy(f.N); glowUniforms.uFwd.value.copy(f.T);
   if (w.env.sun) { const L = w.env.sun; if (!w.sunD) w.sunD = L.position.clone().sub(L.target.position).normalize().multiplyScalar(140); L.target.position.copy(s.rpos).addScaledVector(f.T, 28); L.position.copy(L.target.position).add(w.sunD); L.target.updateMatrixWorld(); }
   w.mesh.setObstacleTime(r.time); w.mesh.update(w.t, cam.cam.position); w.env.update(w.t, vdt, cam.cam.position); w.fx.update(vdt, w.t, cam.cam);
-  w.hit = Math.max(0, (w.hit || 0) - dt * 2.5); params3.speed = w.attract ? .2 : clamp((s.speed - 70) / 130, 0, .85); params3.nitro += (((s.nitro && !w.attract) ? 1 : 0) - params3.nitro) * Math.min(1, dt * 6); params3.hit = w.attract ? 0 : w.hit * .6; params3.time = time; params3.dt = vdt; if (params3.shock) { params3.shock.t += dt; if (params3.shock.t > 1) params3.shock = null; }
+  w.hit = Math.max(0, (w.hit || 0) - dt * 2.5); params3.speed = w.attract ? .2 : clamp((s.speed - 70) / 130, 0, .85); params3.nitro += (((s.nitro && !w.attract) ? 1 : 0) - params3.nitro) * Math.min(1, dt * 6); params3.hit = w.attract ? 0 : w.hit * .6; params3.time = time; params3.dt = vdt; if (params3.shock) { params3.shock.t += dt * 1.4; if (params3.shock.t > 1) params3.shock = null; }
   if (!w.attract) { audio.engine(paused ? null : s, w.track.inTunnel(s.s)); if (state === 'race') hud(w); }
   post.render(w.scene, cam.cam, params3);
   // adaptive resolution
