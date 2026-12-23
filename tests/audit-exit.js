@@ -1,0 +1,8 @@
+import './loader.mjs'; const { Track } = await import('../js/track.js'); const { TRACKS } = await import('../js/tracks.js'); const { Race } = await import('../js/race.js'); const { placeShip } = await import('../js/physics.js'); const { DEFAULT_LOOK } = await import('../js/config.js');
+for(const d of TRACKS){const T=new Track(d),br=T.branches[0],L=T.delta(br.s1,br.s0);let line=[],obst=0,n=0;
+ const run=(mode,aim,v,t0)=>{const r=new Race({track:T,laps:3,participants:[{id:'me',name:'P',look:{...DEFAULT_LOOK},isLocal:true}],seed:1});r.start();r.time=t0;const s=r.local,ev={};s.assist=.55;const q0=br.s0+(mode==='br'?90:-100);placeShip(s,T,q0,0,v);const b=T.branchAt(br,q0);if(mode==='br'){s.pos.copy(T.point(q0,b.x,b.y+1.1));s.x=b.x;s.lane=1;s.ppos.copy(s.pos);}s.prog=q0;r.on(k=>ev[k]=1+(ev[k]||0));s.input.throttle=1;let min=1e9,tEnd=0;const lane=[];
+ while(T.delta(s.s,br.s1+110)<0&&r.time<t0+20){const q=s.s+30,bb=T.branchAt(br,q);const x=mode==='br'?(bb?bb.x+aim*(bb.w/2-2.2):br.side*7):aim*8;const p=T.point(q,x,(mode==='br'&&bb?bb.y:0)+1).sub(s.pos),rt=s.fwd.clone().cross(s.up);s.input.steer=Math.max(-1,Math.min(1,4*Math.atan2(p.dot(rt),p.dot(s.fwd))));r.step();min=Math.min(min,s.speed);}return{t:r.time-t0,ev,min};};
+ for(const aim of [-1,0,1]){let o=0,w=0,rs=0,tt=0,m=1e9;for(let k=0;k<8;k++){const q=run('br',aim,110,k*.7);if(q.ev.obstacle)o++;w+=q.ev.wall||0;rs+=q.ev.respawn||0;tt+=q.t/8;m=Math.min(m,q.min);}line.push(`edge${aim}: obst ${o}/8 walls ${w} respawn ${rs} avgT ${tt.toFixed(1)} minV ${m|0}`);}
+ console.log(d.id,'BRANCH from s0+90 to s1+110:',line.join(' | '));
+ const T2=T.obstacles.map(o=>T.delta(o.s,br.s1)|0).filter(u=>Math.abs(u)<150);console.log('   obstacles within 150 m of merge:',T2.join()||'none');
+}

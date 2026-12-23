@@ -1,0 +1,7 @@
+const { open } = require('./lib.cjs'); (async () => { const S='/tmp/claude-0/s/354012404054/scratchpad/shots-audit/';const {page,browser,errors}=await open('http://localhost:8100/?fixed=1&q=high&track=orbital&auto=4&bots=7',{width:800,height:450});const L=console.log;
+ await page.waitForFunction(()=>window.__fr?.state==='race',null,{timeout:60000});await page.evaluate(()=>{__fr.renderer.setAnimationLoop(null);const w=__fr.world;w.count=null;w.race.start();window.upTo=(q,cm)=>{const s=w.focus;w.cam.mode=cm;let n=0;while(n++<60000&&!(s.s>=q&&s.s<q+40))w.race.step();for(const z of w.race.ships){z.rpos.copy(z.pos);z.rquat.copy(z.quat);}w.cam.reset();for(let i=0;i<4;i++)__fr.frame(performance.now());}});
+ for(const [q,cm] of [[420,1],[1500,1],[2450,1],[2700,1],[3300,2]]){await page.evaluate(([q,cm])=>upTo(q,cm),[q,cm]);await page.screenshot({path:`${S}ck-${q}.png`});}
+ // full real-time stretch: steady frame errors, tab hidden
+ await page.evaluate(()=>{__fr.renderer.setAnimationLoop(()=>__fr.frame(performance.now()));Object.defineProperty(document,'hidden',{value:true,configurable:true});document.dispatchEvent(new Event('visibilitychange'));});await page.waitForTimeout(500);L('hidden -> paused',await page.evaluate(()=>__fr.world.paused));
+ // resize
+ await page.setViewportSize({width:1920,height:600});await page.waitForTimeout(500);L('aspect',await page.evaluate(()=>__fr.world.cam.cam.aspect));L(errors.filter(e=>!/GPU/.test(e)));await browser.close();})();

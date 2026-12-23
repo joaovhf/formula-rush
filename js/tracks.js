@@ -44,7 +44,7 @@ export const TRACKS = [
     build(b) {
       b.mark('gate').fwd(160).mark('boost', { x: -7 }).mark('boost', { x: 7 }).fwd(80).loop(58, 50).fwd(40).loop(50, 48).fwd(60).turn(100, 170, { climb: 14, bank: 50 })
         .mark('gate').twist(140, 180).fwd(160).twist(140, 180).turn(75, 180).mark('boost', { x: 0, w: 12 }).fwd(80).jump({ gap: 100, angle: 13 }).mark('ring', { ds: -172, x: 0, y: 8 }).mark('ring', { ds: -145, x: 0, y: 10 })
-        .mark('tunnel').turn(-60, 170).fwd(120).mark('tunnelEnd').mark('gate').turn(85, 150, { climb: -14 }).mark('branch', { side: 1, off: 34, h: -5 }).fwd(90).turn(60, 250).fwd(60).mark('branchEnd').mark('obst', { kind: 'slider', amp: 9, speed: 1.6 }).fwd(80).close(1.1).mark('boost', { ds: -900, x: 7 }).mark('gate', { ds: -760 }).mark('obst', { ds: -640, kind: 'slider', amp: 8, speed: 1.2 }).mark('boost', { ds: -440, x: -7 }).mark('tunnel', { ds: -420 }).mark('tunnelEnd', { ds: -200 });
+        .mark('tunnel').turn(-60, 170).fwd(120).mark('tunnelEnd').mark('gate').turn(85, 150, { climb: -14 }).mark('branch', { side: 1, off: 34, h: -5 }).fwd(90).turn(60, 250).fwd(60).mark('branchEnd').fwd(80).close(1.1).mark('boost', { ds: -900, x: 7 }).mark('gate', { ds: -760 }).mark('obst', { ds: -640, kind: 'slider', amp: 8, speed: 1.2 }).mark('boost', { ds: -440, x: -7 }).mark('tunnel', { ds: -420 }).mark('tunnelEnd', { ds: -200 });
     } },
 ];
 export const trackById = id => TRACKS.find(t => t.id === id) || TRACKS[0];

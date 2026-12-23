@@ -105,12 +105,25 @@ function gpRace() { const id = gp.order[gp.round], list = [...gp.field].sort((a,
 function finishLocal(w) {
   if (w.done || w.attract) return; w.done = true; w.doneT = performance.now(); audio.play('finish'); input.setTouchVisible(false); const s = w.race.local; if (!s) return;
   ui.event('notice', { text: s.eliminated ? 'ELIMINADO' : `${s.place}º LUGAR`, kind: s.place <= 3 && !s.eliminated ? 'good' : 'info' });
-  setTimeout(() => { if (world !== w) return; w.shown = true; if (!w.online && s.eliminated === false && w.race.mode !== 'free') w.race.fastForward(90, 900); else if (!w.online && s.eliminated && !w.race.over) { while (!w.race.over && w.race.time < 900) w.race.step(); } showResults(w, true); }, 2600);
+  setTimeout(() => { if (world !== w) return; settle(w, () => { w.shown = true; showResults(w, true); }); }, 2600);
 }
+// play out the rest of a local race in short slices, so the page never freezes before the results
+function settle(w, done) {
+  const { race } = w, out = race.local.eliminated, t0 = performance.now(), end = out ? 900 : race.time + 90;
+  if (w.online || race.mode === 'free') return done();
+  const slice = () => {
+    if (world !== w) return; const t = performance.now();
+    while (!race.over && race.time < end && (out || race.ships.some(s => !s.finished && !s.eliminated))) { race.step(); if (performance.now() - t > 10) { if (performance.now() - t0 > (out ? 6000 : 2500)) break; return setTimeout(slice, 0); } }
+    done();
+  };
+  slice();
+}
+// quick race and Grand Prix share rules, so they share a record; the others keep their own
+const recordKey = m => ({ time: 'time', battle: 'battle' })[m] || 'race';
 function showResults(w, first = false) {
   const { race } = w, me = race.local, rows = race.results(), mine = rows.find(r => r.isLocal); if (!mine) return;
   if (first) {
-    const r = profile.records[w.track.id] ||= {}; w.record = !!me.finishTime && w.cfg.laps === 3 && race.mode !== 'elim' && (!r.race || me.finishTime < r.race); if (w.record) r.race = me.finishTime;
+    const key = recordKey(race.mode), r = profile.records[w.track.id] ||= {}; w.record = !!me.finishTime && w.cfg.laps === 3 && race.mode !== 'elim' && (!r[key] || me.finishTime < r[key]); if (w.record) r[key] = me.finishTime;
     w.rewards = { credits: Math.round((race.ships.length - me.place + 1) * 60 + me.score * .08 + (me.place === 1 && race.ships.length > 1 ? 250 : 0)), xp: Math.round(100 + me.score * .05 + (race.ships.length - me.place) * 25) };
     profile.credits += w.rewards.credits; profile.xp += w.rewards.xp; profile.races++; if (me.place === 1 && race.ships.length > 1) profile.wins++; profile.bestScore = Math.max(profile.bestScore, Math.round(me.score)); save();
     if (gp) { const K = r => r.isLocal ? 'me' : r.id; rows.forEach((r, i) => { gp.pts[K(r)] = (gp.pts[K(r)] || 0) + (GP_POINTS[i] || 0); }); gp.names = Object.fromEntries(rows.map(r => [K(r), r])); }
