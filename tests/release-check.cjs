@@ -55,7 +55,7 @@ const srv = http.createServer((q, r) => {
   const menu = async (p, name) => { const t = Date.now(), up = await p.until(() => { const l = document.getElementById('loading'); return window.__fr?.world?.attract && (l.hidden || getComputedStyle(l).visibility === 'hidden') && [...document.querySelectorAll('button')].some(b => b.offsetParent && /JOGAR/.test(b.textContent)); }, 45000); return ok(up, name + ': boot reaches the menu', up ? ((Date.now() - t) / 1000).toFixed(1) + 's' : await p.ev(() => document.body.innerText.slice(0, 300)).catch(e => e.message)); };
   const click = (p, t) => p.btn(t).click({ timeout: 15000 });
   const race = async (p, name) => {
-    await click(p, 'JOGAR'); await p.frame().locator('button.mode:visible').first().click({ timeout: 15000 }); await click(p, 'INICIAR CORRIDA');
+    await click(p, 'JOGAR'); await p.frame().locator('button.mode:visible').first().click({ timeout: 15000 }); await click(p, 'ESCOLHER PILOTO'); await click(p, 'CORRER');
     if (!ok(await p.until(() => __fr.state === 'race' && __fr.world.race.time > .3, 45000), name + ': menu -> race by clicks, countdown ends')) return;
     const st = () => p.ev(() => { const s = __fr.world.focus; return { v: s.speed, prog: s.prog, steer: s.steer }; }), a = await st();
     await p.page.keyboard.down('KeyW'); await p.until(v => __fr.world.focus.speed > v + 15, 15000, a.v); const b = await st(); await p.page.keyboard.down('KeyA'); await p.until(() => Math.abs(__fr.world.focus.steer) > .2, 6000); const c = await st(); await p.page.keyboard.up('KeyA'); await p.page.keyboard.up('KeyW');

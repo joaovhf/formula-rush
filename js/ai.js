@@ -68,6 +68,7 @@ export class BotDriver {
     // --- lateral target
     const la = s + v * .45; let x = line.x(la) * (.35 + .65 * L.precision) + P.off;
     for (const p of tr.boosts) { const u = tr.delta(p.s, s); if (u > 5 && u < 150 && Math.abs(p.x - sh.x) < u * .22 && (p.s * 7.3 + sh.lap * 3 + P.wob * 10) % 1 < L.precision) { x = p.x; break; } }
+    if (W.abilities) for (const p of tr.powers) { const u = tr.delta(p.s, s); if (u > 8 && u < 190 && sh.powers.includes(p.ability) && !sh.charges[p.ability] && Math.abs(p.x - sh.x) < u * .2 && (p.s * 3.7 + sh.lap * 5 + P.wob * 10) % 1 < .25 + L.ability * .7) { x = p.x; break; } }
     // --- traffic
     this.pass *= .8; let near = 0, rivals = 0;
     for (const o of ships) {
@@ -92,7 +93,7 @@ export class BotDriver {
     if (this.wantN) this.wantN = sh.energy > 3 && kmax < .0055; else this.wantN = straight && spare && !jump && this.rng() < L.nitro * .5;
     this.drifting = kmax > .0052 && L.precision > .7 && sh.energy < 70 && !near && this.rng() < .7;
     // --- ability
-    const a = W.abilities; if (!a || W.time < 4 || this.rng() > L.ability * .55) return; const rdy = i => sh.cooldowns[i] <= 0;
+    const a = W.abilities; if (!a || W.time < 4 || this.rng() > L.ability * .55) return; const rdy = i => sh.charges[i] > 0;
     if (danger && rdy(3)) return W.useAbility(sh, 3); if (danger && rdy(1)) return W.useAbility(sh, 1);
     if (rivals >= (P.aggro > .6 ? 1 : 2) && rdy(2) && this.rng() < .3 + P.aggro * .5) return W.useAbility(sh, 2);
     if (straight && !jump && rdy(0) && !sh.nitro && this.rng() < .3) return W.useAbility(sh, 0);

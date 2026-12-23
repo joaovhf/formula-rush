@@ -14,7 +14,9 @@ Tudo abaixo foi testado em Chromium com renderização por software, numa única
 - **Naves:** 4 classes, personalização e garagem 3D.
 - **Modos:** corrida rápida, Grand Prix, Time Attack, Elimination, Battle, Free Ride e salas privadas.
 - **Bots:** 5 níveis. Usam a mesma física e os mesmos comandos do jogador.
-- **Corrida:** 6 habilidades, manobras e combos, 3 câmeras, física a 120 Hz.
+- **Pilotos:** 6 personagens (KAITO, BRONN, ZIRA, MAYA, IRIS-9, DANTE), escolhidos numa tela antes da corrida. Cada um usa só três dos seis poderes. O piloto não muda a nave.
+- **Poderes:** não recarregam sozinhos. É preciso passar pelo item daquele poder na pista. O nitro é de todos.
+- **Corrida:** manobras e combos, 3 câmeras, física a 120 Hz. A nave só anda com o acelerador (ou o nitro) apertado.
 - **Online:** código de sala e link, etiquetas HUMANO/BOT, reconexão, revanche. Sem credenciais no código.
 - **Celular:** toque simultâneo, botões ou joystick, qualidade automática.
 - **Áudio:** música e efeitos gerados pelo próprio jogo, com volumes separados.
@@ -26,12 +28,14 @@ Tudo abaixo foi testado em Chromium com renderização por software, numa única
 | Geometria das 5 pistas | Sem erro |
 | Bots, 5 pistas × 5 níveis | Todos terminam; tempo médio cai conforme o nível |
 | Jogador simulado (habilidades, manobra, queda, loop) | Sem falha |
+| Coleta de itens, 6 pilotos × 5 pistas | Cada um carrega só os próprios poderes |
+| Tela de pilotos, pegar item e usar poder, teclado e toque emulado | Sem falha |
 | Picos anormais de velocidade | 0 |
 | Fluxo completo, desktop 1280×720 e celular emulado 844×390 | Sem erro |
 | Corrida online pelo relay, 2 navegadores independentes + 4 bots | Mesma classificação nos dois |
 | Corrida online por WebRTC, 2 navegadores independentes + 4 bots | Mesma classificação nos dois |
-| Abertura em 4 qualidades × 5 pistas | 20 de 20 |
-| 7 corridas seguidas (memória) | Sem vazamento relevante |
+| Abertura em 4 qualidades × 5 pistas (antes dos pilotos) | 20 de 20 |
+| 7 corridas seguidas, memória (antes dos pilotos) | Sem vazamento relevante |
 
 No WebRTC, a sinalização passou pela internet (servidor público do PeerJS), mas os dados da corrida trafegaram dentro da mesma máquina.
 
@@ -49,7 +53,7 @@ Nenhum erro crítico. O que foi apontado:
 | Troca de qualidade durante a corrida é parcial | Aviso na tela: sombras e cenário mudam na corrida seguinte |
 | Bloco da pista de gelo cobre parte da câmera por um instante | Mantido (cosmético) |
 
-Um segundo auditor confere a entrega: os arquivos publicados e a abertura do jogo em ambiente restrito. Teste: `node tests/release-check.cjs`.
+Um segundo auditor confere a entrega. Ele confirmou que o artefato tinha todos os arquivos e criou o teste `node tests/release-check.cjs`, que abre o jogo em ambiente restrito e em subpasta (como no GitHub Pages), entra numa corrida e falha se faltar algo. Passou na versão atual.
 
 ## Não testado
 
@@ -64,5 +68,6 @@ Um segundo auditor confere a entrega: os arquivos publicados e a abertura do jog
 
 - Se o anfitrião sair, a sala termina e cada um segue contra bots.
 - Cada jogador informa a própria posição; não há proteção contra trapaça.
+- Os itens não somem para os outros: cada jogador coleta os seus.
 - Recordes ficam só no navegador. Não há ranking online.
 - Recorde de corrida só vale para 3 voltas.

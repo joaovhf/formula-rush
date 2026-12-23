@@ -2,7 +2,7 @@
 // surface normal, thrust/drag along the heading, lateral grip, free ballistic flight when there is no surface.
 import * as THREE from 'three';
 import { GRAVITY } from './track.js';
-import { CLASSES } from './config.js';
+import { CLASSES, pilotOf } from './config.js';
 
 export const STEP = 1 / 120, HOVER = 1.1, MAG = 5.5;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -17,7 +17,7 @@ export function createShip(o) {
     ppos: new THREE.Vector3(), pquat: new THREE.Quaternion(), rpos: new THREE.Vector3(), rquat: new THREE.Quaternion(), f: nf(), pN: new THREE.Vector3(0, 1, 0),
     input: { steer: 0, throttle: 0, brake: 0, drift: false, nitro: false, pitch: 0, roll: 0 },
     s: 0, x: 0, y: HOVER, lane: 0, prog: 0, lap: 0, place: 1, speed: 0, vs: 0, throttle: 0, brake: 0, steer: 0, yawV: 0, rpm: 0, nitro: false, boost: 0, drift: 0, driftT: 0, airborne: false, grounded: true, airT: 0, energy: 50,
-    lean: 0, leanP: 0, spin: 0, air: null, draft: 0, fx: { shield: 0, phase: 0, stabil: 0, gravity: 0, overdrive: 0, slow: 0 }, abilityIndex: 0, cooldowns: [0, 0, 0, 0, 0, 0], score: 0, combo: 0, comboT: 0,
+    lean: 0, leanP: 0, spin: 0, air: null, draft: 0, fx: { shield: 0, phase: 0, stabil: 0, gravity: 0, overdrive: 0, slow: 0 }, powers: pilotOf(o.look).powers, abilityIndex: pilotOf(o.look).powers[0], charges: [0, 0, 0, 0, 0, 0], abilityLock: 0, score: 0, combo: 0, comboT: 0,
     finished: false, eliminated: false, finishTime: null, bestLap: null, lapTimes: [], lapStart: 0, hitCd: 0, padCd: 0, jumpT: 0, assist: .38, respawnT: 0, stuckT: 0, padsHit: 0, topSpeed: 0, maxAir: 0, hits: 0, tricks: 0,
   };
 }

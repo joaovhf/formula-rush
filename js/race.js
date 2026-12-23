@@ -9,7 +9,7 @@ const BC = ['#ff3b3b', '#ffb020', '#38e07b', '#3aa0ff', '#b45cff', '#ff5cc0', '#
 export function rngFrom(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export function makeBots(n, level, seed = Date.now()) {
   const r = rngFrom(seed), names = [...BOT_NAMES].sort(() => r() - .5), cols = [...BC].sort(() => r() - .5), o = r() * 4 | 0;
-  return Array.from({ length: n }, (_, i) => ({ id: 'b' + i, name: names[i % names.length], isBot: true, level, look: { cls: CL[(i + o) % 4], color: cols[i % 10], color2: r() < .6 ? '#14171f' : '#e8ecf2', glow: cols[(i + 3) % 10], livery: r() * 5 | 0, trail: r() * 5 | 0, nitroFx: r() * 4 | 0, plate: names[i % names.length], number: 10 + (r() * 89 | 0) } }));
+  return Array.from({ length: n }, (_, i) => ({ id: 'b' + i, name: names[i % names.length], isBot: true, level, look: { cls: CL[(i + o) % 4], color: cols[i % 10], color2: r() < .6 ? '#14171f' : '#e8ecf2', glow: cols[(i + 3) % 10], livery: r() * 5 | 0, trail: r() * 5 | 0, nitroFx: r() * 4 | 0, plate: names[i % names.length], number: 10 + (r() * 89 | 0), pilot: (i + o) % 6 } }));
 }
 
 export class Race {
@@ -34,12 +34,12 @@ export class Race {
     for (const s of this.ships) {
       if (s.eliminated) continue;
       if (!this.running) { s.rpm += ((s.driver ? .6 : s.input.throttle) - s.rpm) * .03; s.throttle = s.rpm; s.ppos.copy(s.pos); s.pquat.copy(s.quat); continue; }
-      const cd = this.mode === 'battle' ? 2 : 1; for (let i = 0; i < 6; i++) if (s.cooldowns[i] > 0) s.cooldowns[i] = Math.max(0, s.cooldowns[i] - dt * cd);
+      if (s.abilityLock > 0) s.abilityLock -= dt;
       if (s.comboT > 0 && !s.airborne && (s.comboT -= dt) <= 0) { s.combo = 0; }
       if (s.isRemote) continue;
       if (s.driver) s.driver.update(dt, this.ships, this.time, this.W);
       if (s.finished) { const I = s.input; if (!s.driver) s.driver = new BotDriver(s, this.track, 1, this.rng); I.nitro = false; I.throttle = Math.min(I.throttle, .7); }
-      const pl = Math.floor(s.prog / this.track.length); stepShip(s, dt, this.W); this.laps_(s, pl);
+      const pl = Math.floor(s.prog / this.track.length), s0 = s.s; stepShip(s, dt, this.W); if (this.mode !== 'time' && !s.finished) this.collect(s, s0); this.laps_(s, pl);
     }
     if (!this.running) return;
     collideShips(this.ships, this.W); if (this.tick % 12 === 0) this.rank();
@@ -65,9 +65,16 @@ export class Race {
       s.draft += (d - s.draft) * .3; if (d > .2) s.energy = Math.min(100, s.energy + .5);
     }
   }
-  // --- abilities
+  // --- powers: an item charges only the pilots who own that power, and never disappears for the others
+  collect(s, s0) {
+    const T = this.track, ds = T.delta(s.s, s0); if (ds <= 0 || ds > 20 || s.lane || s.y > 6) return;
+    for (const p of T.powers) {
+      const u = T.delta(s.s, p.s); if (u < 0 || u >= ds || Math.abs(s.x - p.x) > 3.1 || !s.powers.includes(p.ability) || s.charges[p.ability]) continue;
+      s.charges[p.ability] = this.mode === 'battle' ? 2 : 1; if (!s.charges[s.abilityIndex]) s.abilityIndex = p.ability; this.emit('power', s, { item: p });
+    }
+  }
   useAbility(s, i = s.abilityIndex, remote = false) {
-    if (!remote && (s.cooldowns[i] > 0 || s.eliminated || s.finished || !this.running || s.respawnT > 0 || this.mode === 'time')) return false; const A = ABILITIES[i]; if (!A) return false; s.cooldowns[i] = A.cooldown; const fx = s.fx, f = s.f;
+    if (!remote && (!(s.charges[i] > 0) || s.abilityLock > 0 || s.eliminated || s.finished || !this.running || s.respawnT > 0 || this.mode === 'time')) return false; const A = ABILITIES[i]; if (!A) return false; if (!remote) { s.charges[i]--; s.abilityLock = .6; if (!s.charges[i]) s.abilityIndex = s.powers.find(q => s.charges[q] > 0) ?? i; } const fx = s.fx, f = s.f;
     if (A.id === 'overdrive') fx.overdrive = 2.5; else if (A.id === 'shield') { fx.shield = 5; fx.slow = 0; } else if (A.id === 'phase') fx.phase = 3; else if (A.id === 'stabil') { fx.stabil = 4; s.spin = 0; fx.slow = 0; }
     else if (A.id === 'gravity') { fx.gravity = 1.6; if (!s.isRemote) { if (Math.abs(f.T.y) > .35 || f.N.y < .4) { s.vel.addScaledVector(s.fwd, 14); s.boost = Math.max(s.boost, .7); } else if (!s.airborne) { s.vel.addScaledVector(f.N, 24); s.jumpT = .4; } else s.vel.y += 15; } }
     else if (A.id === 'shockwave') for (const o of this.ships) {

@@ -17,7 +17,6 @@ export class Input {
   static isTouch() { return matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches); }
   constructor(settings = {}) {
     this.settings = settings;
-    if (settings.autoThrottle === undefined) settings.autoThrottle = true;
     this.state = { steer: 0, throttle: 0, brake: 0, drift: false, nitro: false, ability: false, pitch: 0, roll: 0, lookback: false };
     this.keys = new Set(); this.latch = new Set(); this.handlers = {}; this.pad = {}; this.kSteer = 0; this.kPitch = 0; this.kRoll = 0; this.t = performance.now();
     this.touch = { steer: 0, stick: 0, stickY: 0, accel: 0, brake: 0, drift: 0, nitro: 0, ability: 0, roll: 0, pitch: 0 }; this.pointers = new Map();
@@ -49,7 +48,7 @@ export class Input {
     else if (c === 'KeyC') this.emit('camera');
     else if (c === 'KeyR') this.emit('respawn');
     else if (c === 'KeyB') { this.state.lookback = true; this.emit('lookback', true); }
-    else if (/^(Digit|Numpad)[1-6]$/.test(c)) this.emit('ability' + c.slice(-1));
+    else if (/^(Digit|Numpad)[1-3]$/.test(c)) this.emit('ability' + c.slice(-1));
   }
 
   poll() {
@@ -61,10 +60,9 @@ export class Input {
     this.kPitch = ramp(this.kPitch, clamp(down - up + T.pitch), 10, 16);
     this.kRoll = ramp(this.kRoll, clamp(kx + T.steer + T.roll), 10, 16);
     let steer = this.kSteer + T.stick, pitch = this.kPitch + T.stickY, roll = this.kRoll + T.stick;
-    const touching = this.isTouch && this.wantTouch;
     let throttle = Math.max(up, T.accel), brake = Math.max(down, T.brake);
     let nitro = k.has('Space') || T.nitro > 0 || this.latch.has('nitro'), drift = dn('ShiftLeft', 'ShiftRight') > 0 || T.drift > 0, ability = k.has('KeyE') || T.ability > 0 || this.latch.has('ability');
-    if (touching && this.settings.autoThrottle && !brake) throttle = 1;
+    if (T.nitro > 0 && !brake) throttle = 1; // one thumb cannot hold both buttons
     this.latch.clear(); let trick = drift || T.roll !== 0 || T.pitch !== 0;
     // gamepad (standard mapping)
     let gp = null; try { for (const g of navigator.getGamepads?.() || []) if (g && g.connected && g.axes.length >= 2) { gp = g; break; } } catch { /* blocked by permissions policy */ }
@@ -89,8 +87,7 @@ export class Input {
   _applyTouch() {
     if (!this.layer) return; const on = this.wantTouch && !!this.isTouch;
     if (!on && !this.layer.hidden) this.reset();
-    this.layer.hidden = !on; this.layer.classList.toggle('auto', !!this.settings.autoThrottle); this.layer.classList.toggle('stick', this.settings.touchMode === 'joystick');
-    this.layer.querySelector('.t-auto').setAttribute('aria-pressed', String(!!this.settings.autoThrottle));
+    this.layer.hidden = !on; this.layer.classList.toggle('stick', this.settings.touchMode === 'joystick');
   }
   _buildTouch() {
     const L = this.layer = document.createElement('div'); L.id = 'touch'; L.hidden = true;
@@ -98,7 +95,7 @@ export class Input {
     L.innerHTML = `<div class="t-zone" data-z="stick"></div><div class="t-stick" hidden><b></b></div>
       <div class="t-steer" data-z="steer"><div class="tb s-l"><i></i>${ICON.left}</div><div class="tb s-r"><i></i>${ICON.right}</div></div>
       <div class="t-tricks">${btn('rollL', 'Barrel esq.', 'rollL')}${btn('flipD', 'Mergulho', 'flipD')}${btn('flipU', 'Flip', 'flipU')}${btn('rollR', 'Barrel dir.', 'rollR')}</div>
-      <div class="t-right">${btn('accel', 'Acelerar', 'accel')}${btn('nitro', 'Nitro', 'nitro')}${btn('brake', 'Freio', 'brake')}${btn('drift', 'Drift', 'drift')}${btn('ability', 'Poder', 'ability')}<button type="button" class="t-auto" aria-pressed="true">AUTO</button></div>`;
+      <div class="t-right">${btn('accel', 'Acelerar', 'accel')}${btn('nitro', 'Nitro', 'nitro')}${btn('brake', 'Freio', 'brake')}${btn('drift', 'Drift', 'drift')}${btn('ability', 'Poder', 'ability')}</div>`;
     document.body.appendChild(L);
     this.stickEl = L.querySelector('.t-stick'); this.knob = this.stickEl.firstElementChild;
     const sl = L.querySelector('.s-l'), sr = L.querySelector('.s-r'), o = { signal: this.ac.signal }, np = { ...o, passive: false }, T = this.touch;
@@ -126,8 +123,7 @@ export class Input {
     L.addEventListener('pointermove', e => { const p = this.pointers.get(e.pointerId); if (p) { p.x = e.clientX; p.y = e.clientY; if (p.kind === 'steer' || p.kind === 'stick') apply(); } }, np);
     const end = e => { if (this.pointers.delete(e.pointerId)) apply(); };
     for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) L.addEventListener(n, end, o);
-    for (const n of ['touchstart', 'touchmove', 'contextmenu', 'selectstart', 'dblclick']) L.addEventListener(n, e => { if (!e.target.closest('.t-auto')) e.preventDefault(); }, np);
-    L.querySelector('.t-auto').addEventListener('click', () => { this.settings.autoThrottle = !this.settings.autoThrottle; this._applyTouch(); this.emit('settings'); });
+    for (const n of ['touchstart', 'touchmove', 'contextmenu', 'selectstart', 'dblclick']) L.addEventListener(n, e => e.preventDefault(), np);
     addEventListener('fr-settings', () => this._applyTouch(), o);
   }
   dispose() { this.ac.abort(); this.layer.remove(); this.layer = null; }

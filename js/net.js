@@ -1,6 +1,6 @@
 // Multiplayer: private rooms, star topology (host browser is the authority for lobby, start, bots and relaying).
 // Lobby/start/events travel on a reliable channel, ship states on an unreliable one. Everything received is sanitised.
-import { CLASSES, DEFAULT_LOOK } from './config.js';
+import { CLASSES, PILOTS, DEFAULT_LOOK } from './config.js';
 
 const VERSION = 1, ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', PREFIX = 'frng-';
 const HARD_MAX = 10, SLOT_MS = 45000, SILENCE_MS = 12000, START_MS = 5000, GO_MS = 4000, BARRIER_MS = 12000, LOG_MAX = 60;
@@ -10,7 +10,7 @@ const TEXT = {
   version: 'Versões diferentes do jogo. Recarregue a página nos dois aparelhos.', replaced: 'Esta sala foi aberta em outra aba.',
   taken: 'Este código já está em uso. Tente criar a sala de novo.', timeout: 'A conexão não respondeu. A rede pode estar bloqueando partidas online.',
   p2p: 'Achamos a sala, mas a conexão direta falhou. A rede pode bloquear WebRTC; tente outra rede ou use um relay.',
-  signal: 'Sem acesso ao servidor de salas. Verifique sua internet.', nolib: 'Este navegador não oferece conexão para multiplayer.',
+  artifact: 'O multiplayer não está disponível nesta página do claude.ai. Use a versão hospedada do jogo.', signal: 'Sem acesso ao servidor de salas. Verifique sua internet.', nolib: 'Este navegador não oferece conexão para multiplayer.',
   badurl: 'Endereço de relay inválido.', busy: 'O servidor de salas está lotado. Tente mais tarde.', badcode: 'Código inválido. São 6 letras e números.',
   end: 'O anfitrião encerrou a sala.', lost: 'A conexão com o anfitrião foi perdida.', cancel: 'Conexão cancelada.',
 };
@@ -29,7 +29,7 @@ const isId = v => typeof v === 'string' && /^[\w-]{1,16}$/.test(v);
 export function cleanLook(l) {
   const D = DEFAULT_LOOK; l = l && typeof l === 'object' ? l : {};
   return { cls: Object.hasOwn(CLASSES, l.cls) ? l.cls : D.cls, color: color(l.color, D.color), color2: color(l.color2, D.color2), glow: color(l.glow, D.glow),
-    livery: int(l.livery, 0, 4, D.livery), trail: int(l.trail, 0, 4), nitroFx: int(l.nitroFx, 0, 3), plate: cleanText(l.plate, 14, D.plate), number: int(l.number, 0, 99, D.number) };
+    livery: int(l.livery, 0, 4, D.livery), trail: int(l.trail, 0, 4), nitroFx: int(l.nitroFx, 0, 3), plate: cleanText(l.plate, 14, D.plate), number: int(l.number, 0, 99, D.number), pilot: int(l.pilot, 0, PILOTS.length - 1) };
 }
 const prim = v => typeof v === 'boolean' ? v : typeof v === 'number' ? (Number.isFinite(v) ? v : undefined) : typeof v === 'string' ? cleanText(v, 32) : undefined;
 function cleanConfig(c, base = { trackId: '', laps: 3, mode: 'race', total: 8, bots: 0, level: 2 }) {
@@ -95,7 +95,7 @@ class PeerTransport { // WebRTC through PeerJS; signalling by the free public 0.
     return new Promise((ok, no) => {
       let done = false, found = false; const id = PREFIX + code;
       const end = e => { if (done) return; done = true; clearTimeout(tm); if (e) { this.close(); no(fail(e)); } else ok(); };
-      const tm = setTimeout(() => end(found ? 'p2p' : 'signal'), 20000);
+      const tm = setTimeout(() => end(found ? 'p2p' : 'signal'), 20000); setTimeout(() => { if (!found) end('signal'); }, 9000);
       const peer = this.peer = asHost ? new Peer(id, this.options()) : new Peer(this.options());
       peer.on('open', () => {
         this.back = 0; if (asHost) return end(); if (done || this.conn) return;
@@ -299,8 +299,9 @@ class Net {
     if (o.relay) return new RelayTransport(o);
     if (globalThis.claude && typeof globalThis.claude.use === 'function') {
       this.fire('status', 'Procurando o canal da página…');
-      const room = await Promise.race([Promise.resolve(globalThis.claude.use('room')).catch(() => null), wait(10000)]);
+      const room = await Promise.race([Promise.resolve(globalThis.claude.use('room')).catch(() => null), wait(8000)]);
       if (room) { const b = claudeBus(room), t = new BusTransport('claude', b, o); b.onDead = () => { if (!t.closed) t.onDown('lost'); }; return t; }
+      throw fail('artifact');
     }
     return new PeerTransport(o);
   }

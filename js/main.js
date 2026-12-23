@@ -1,10 +1,10 @@
 // Entry point: owns the renderer, settings, scene lifecycle and glues race <-> visuals <-> UI <-> network.
 import * as THREE from 'three';
 import { Track } from './track.js'; import { TRACKS, trackById } from './tracks.js';
-import { QUALITY, DEFAULT_LOOK, ABILITIES, GP_POINTS } from './config.js';
+import { QUALITY, DEFAULT_LOOK, GP_POINTS } from './config.js';
 import { placeShip } from './physics.js'; import { Race, makeBots, rngFrom, respawn } from './race.js'; import { BotDriver } from './ai.js'; import { RaceCamera } from './camera.js';
 import { buildShip, glowUniforms } from './vehicles.js'; import { Garage } from './garage.js'; import { buildTrackMesh } from './trackmesh.js'; import { buildEnvironment } from './environment.js';
-import { FX } from './fx.js'; import { PostFX } from './postfx.js'; import { GameAudio } from './audio.js'; import { UI } from './ui.js'; import { Input } from './input.js'; import { createNet, RemoteInterp } from './net.js';
+import { Pickups } from './pickups.js'; import { FX } from './fx.js'; import { PostFX } from './postfx.js'; import { GameAudio } from './audio.js'; import { UI } from './ui.js'; import { Input } from './input.js'; import { createNet, RemoteInterp } from './net.js';
 
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v, params = new URLSearchParams(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
 const store = { get(k, d) { try { return { ...d, ...JSON.parse(localStorage.getItem(k) || '{}') }; } catch { return { ...d }; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
@@ -38,7 +38,7 @@ const getTrack = id => { const d = trackById(id); if (!trackCache.has(d.id)) tra
 const params3 = { speed: 0, nitro: 0, hit: 0, time: 0, dt: 0, shock: null }, tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
 
 function disposeWorld() {
-  if (!world) return; const w = world; world = null; w.fx.dispose(); w.mesh.dispose(); w.env.dispose(); for (const s of w.race.ships) s.view?.dispose();
+  if (!world) return; const w = world; world = null; w.fx.dispose(); w.items?.dispose(); w.mesh.dispose(); w.env.dispose(); for (const s of w.race.ships) s.view?.dispose();
   w.scene.environment = null; w.scene.background = null; w.scene.clear(); renderer.renderLists.dispose();
 }
 async function buildWorld(cfg, onP = () => {}) {
@@ -47,9 +47,10 @@ async function buildWorld(cfg, onP = () => {}) {
   onP(.4, 'Construindo ' + track.def.name); await wait(16); const env = buildEnvironment(track, scene, Q, renderer); if (!env.group.parent) scene.add(env.group);
   onP(.7, 'Preparando naves'); await wait(16);
   const race = new Race({ track, mode: cfg.mode, laps: cfg.laps, participants: cfg.participants, seed: cfg.seed }), fx = new FX(scene, Q);
-  for (const s of race.ships) { s.view = buildShip(s.look, Q); scene.add(s.view.group); if (Q.shadows) s.view.group.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; }); fx.addShip(s, s.view.thrusters); if (s.isLocal) { s.abilityIndex = cfg.ability || 0; s.assist = settings.assist ? .55 : .26; } await wait(0); }
+  for (const s of race.ships) { s.view = buildShip(s.look, Q); scene.add(s.view.group); if (Q.shadows) s.view.group.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; }); fx.addShip(s, s.view.thrusters); if (s.isLocal) { s.assist = settings.assist ? .55 : .26; } await wait(0); }
   const cam = new RaceCamera(track); cam.mode = settings.camera | 0; cam.resize(W, H); glowUniforms.uC1.value.set(track.def.color); glowUniforms.uC2.value.set(track.def.color2); glowUniforms.uAmt.value = 1;
   const w = { cfg, Q, track, scene, mesh, env, race, fx, cam, focus: race.local || race.ships[0], count: null, frame: track.frame(0), interp: new Map(), shipById: new Map(race.ships.map(s => [s.id, s])) };
+  if (race.local && race.mode !== 'time') { w.items = new Pickups(track, race.local); scene.add(w.items.group); }
   race.on((k, s, d) => onRace(w, k, s, d)); onP(.88, 'Compilando shaders'); await wait(16);
   for (const s of race.ships) s.view.group.position.copy(s.pos); try { renderer.compile(scene, cam.cam); } catch (e) { console.warn(e); }
   world = w; onP(1, 'Pronto'); return w;
@@ -74,6 +75,7 @@ function onRace(w, k, s, d) {
     case 'trick': if (me) { ui.event('trick', d); audio.play('trick', .7); } break;
     case 'respawn': fxe('respawn'); snd('phase', .6); if (me) { ui.fade(true); setTimeout(() => ui.fade(false), 380); cam.reset(); } break;
     case 'ability': { const n = { overdrive: 'nitro' }[d.id] || d.id; fxe(n, { power: 1 }); snd(n); if (me && w.online && !d.remote) net.sendEvent('ability', { id: s.id, index: d.index }); if (d.id === 'shockwave' && live) { shock(w, P); if (me) cam.hit(.3); } if (!me && w.online && !s.isRemote && s.isBot) net.sendEvent('ability', { id: s.id, index: d.index }); break; }
+    case 'power': if (me) { fxe('ring', { pos: w.track.point(d.item.s, d.item.x, 2.7) }); audio.play('ring'); w.items?.take(d.item); ui.event('power', { index: d.item.ability }); } break;
     case 'shocked': if (me) { cam.hit(.8); w.hit = .5; ui.event('notice', { text: 'PULSO DE ' + d.by.name, kind: 'bad' }); } break;
     case 'blocked': if (me) ui.event('notice', { text: 'ESCUDO ABSORVEU O PULSO', kind: 'good' }); break;
     case 'place': if (live && w.race.time - (w.placeT || 0) > 1.2) { w.placeT = w.race.time; } break;
@@ -97,11 +99,11 @@ async function launch(cfg, { online = null } = {}) {
 }
 function startRace(c) {
   lastCfg = { ...c }; gp = null; const seed = Math.random() * 1e9 | 0;
-  if (c.mode === 'gp') { gp = { round: 0, level: c.level, bots: Math.max(3, c.bots || 7), laps: c.laps || 2, ability: c.ability, order: TRACKS.map(t => t.id), field: null, pts: {} }; gp.field = makeBots(gp.bots, gp.level, seed); return gpRace(); }
+  if (c.mode === 'gp') { gp = { round: 0, level: c.level, bots: Math.max(3, c.bots || 7), laps: c.laps || 2, order: TRACKS.map(t => t.id), field: null, pts: {} }; gp.field = makeBots(gp.bots, gp.level, seed); return gpRace(); }
   const bots = c.mode === 'time' || c.mode === 'free' ? 0 : c.mode === 'elim' ? Math.max(3, c.bots) : c.bots; const list = makeBots(bots, c.level, seed); list.splice(Math.ceil(list.length * .7), 0, localEntry());
   return launch({ ...c, participants: list, seed });
 }
-function gpRace() { const id = gp.order[gp.round], list = [...gp.field].sort((a, b) => (gp.pts[a.id] || 0) - (gp.pts[b.id] || 0)); list.splice(Math.ceil(list.length * .7), 0, localEntry()); return launch({ mode: 'gp', trackId: id, laps: gp.laps, ability: gp.ability, participants: list, seed: Math.random() * 1e9 | 0 }); }
+function gpRace() { const id = gp.order[gp.round], list = [...gp.field].sort((a, b) => (gp.pts[a.id] || 0) - (gp.pts[b.id] || 0)); list.splice(Math.ceil(list.length * .7), 0, localEntry()); return launch({ mode: 'gp', trackId: id, laps: gp.laps, participants: list, seed: Math.random() * 1e9 | 0 }); }
 function finishLocal(w) {
   if (w.done || w.attract) return; w.done = true; w.doneT = performance.now(); audio.play('finish'); input.setTouchVisible(false); const s = w.race.local; if (!s) return;
   ui.event('notice', { text: s.eliminated ? 'ELIMINADO' : `${s.place}º LUGAR`, kind: s.place <= 3 && !s.eliminated ? 'good' : 'info' });
@@ -146,7 +148,7 @@ function startOnline() {
   const list = [...bots, ...hum.map(p => ({ id: p.id, name: p.name, look: { ...p.look, plate: p.name }, isBot: false, owner: p.id, cls: p.look.cls }))]; const rr = rngFrom(seed); list.sort(() => rr() - .5); net.start({ participants: list, config: c, seed });
 }
 function resumeAt(p) { const w = world, s = w?.race.local, q = p.ships?.find(x => x.id === s?.id); if (!q) return; placeShip(s, w.track, q.s, clamp(q.x, -8, 8), 0); s.prog = q.lap * w.track.length + q.s; s.maxLap = s.lap = Math.max(0, q.lap); s.score = q.score || 0; s.fx.phase = 3; w.cam.reset(); w.rejoin = true; for (const e of p.events || []) netEvent(e); }
-function onlineCfg(p) { const me = net.room.myId; return { trackId: p.config.trackId, laps: p.config.laps, mode: p.config.mode, ability: lastCfg?.ability || 0, seed: p.seed, participants: p.participants.map(q => ({ ...q, level: q.level ?? p.config.level, isLocal: q.id === me, isRemote: (q.owner || q.id) !== me })) }; }
+function onlineCfg(p) { const me = net.room.myId; return { trackId: p.config.trackId, laps: p.config.laps, mode: p.config.mode, seed: p.seed, participants: p.participants.map(q => ({ ...q, level: q.level ?? p.config.level, isLocal: q.id === me, isRemote: (q.owner || q.id) !== me })) }; }
 net.on('start', p => { pendingGo = null; gp = null; const go = () => busy ? setTimeout(go, 100) : launch(onlineCfg(p), { online: p }); go(); });
 net.on('go', p => { pendingGo = p.startAt; if (world?.online && world.count) world.count.at = p.startAt; });
 net.on('resync', p => { if (!p?.participants || world?.online && !world.lost) return; pendingGo = p.startAt; const go = () => busy ? setTimeout(go, 100) : launch(onlineCfg(p), { online: p }).then(() => resumeAt(p)); go(); });
@@ -176,7 +178,7 @@ function netFrame(w, now) {
 
 // ---------------------------------------------------------------- frame
 let last = performance.now(), fpsT = 0, fpsN = 0, slowT = 0, abilityHeld = false, time = 0;
-const hudS = { cooldowns: null, abilityMax: ABILITIES.map(a => a.cooldown), standings: [], dots: [] };
+const hudS = { standings: [], dots: [] };
 function pollInput(w) {
   const s = w.race.local, st = input.poll(); if (!s || w.done) return; if (params.has('auto')) { return; } const I = s.input, trick = st.trick;
   I.steer = st.steer; I.throttle = st.throttle; I.brake = s.airborne ? 0 : st.brake; I.drift = st.drift; I.nitro = st.nitro; I.roll = trick ? st.roll : 0; I.pitch = trick ? st.pitch : 0;
@@ -190,7 +192,7 @@ function hud(w) {
     const i = Math.floor(s.s / 100); if (w.splits && r.running && i > w.splits.length - 1 && s.lap === (s.maxLap || 0)) w.splits[i] = r.time - s.lapStart; const ref = profile.records[w.track.id]?.splits; hudS.delta = ref && ref[i] && w.splits?.[i] && r.running ? w.splits[i] - ref[i] : null;
   }
   while (hudS.dots.length < n) hudS.dots.push({}); hudS.dots.length = n; for (let i = 0; i < n; i++) { const o = r.ships[i], d = hudS.dots[i]; d.x = o.rpos.x; d.z = o.rpos.z; d.color = o.color; d.isLocal = o === s; d.hidden = o.eliminated; }
-  Object.assign(hudS, { mode: r.mode, place: s.place, total: n, speedKmh: s.speed * 3.6, lap: Math.min(r.laps, s.lap + 1), laps: r.laps, time: s.finished ? s.finishTime : r.time, lapTime: Math.max(0, r.time - s.lapStart), bestLap: s.bestLap, energy: s.energy, nitro: s.nitro, abilityIndex: s.abilityIndex, cooldowns: s.cooldowns, score: s.score, combo: s.combo, comboTime: clamp(s.comboT / 7, 0, 1), wrongWay: r.running && s.vs < -12, airborne: s.airborne, drift: s.drift, elimIn: r.elimIn, cameraMode: w.cam.mode });
+  Object.assign(hudS, { mode: r.mode, place: s.place, total: n, speedKmh: s.speed * 3.6, lap: Math.min(r.laps, s.lap + 1), laps: r.laps, time: s.finished ? s.finishTime : r.time, lapTime: Math.max(0, r.time - s.lapStart), bestLap: s.bestLap, energy: s.energy, nitro: s.nitro, abilityIndex: s.abilityIndex, powers: s.powers, charges: s.charges, score: s.score, combo: s.combo, comboTime: clamp(s.comboT / 7, 0, 1), wrongWay: r.running && s.vs < -12, airborne: s.airborne, drift: s.drift, elimIn: r.elimIn, cameraMode: w.cam.mode });
   ui.hud(hudS);
 }
 function frame(now) {
@@ -211,7 +213,7 @@ function frame(now) {
   const cam = w.cam; if (w.attract) cam.cinematic(s, vdt); else { let eye = null; if (cam.mode === 1 && !w.done) eye = tmp2.copy(s.view.cockpit).applyQuaternion(s.rquat).add(s.rpos); const m = cam.mode; if (w.done && m === 1) cam.mode = 0; if (vdt) cam.update(s, vdt, eye, settings.shake); cam.mode = m; }
   cam.cam.updateMatrixWorld(); const f = w.track.frame(s.s, w.frame); glowUniforms.uS.value = s.s; glowUniforms.uRight.value.copy(f.R); glowUniforms.uUp.value.copy(f.N); glowUniforms.uFwd.value.copy(f.T);
   if (w.env.sun) { const L = w.env.sun; if (!w.sunD) w.sunD = L.position.clone().sub(L.target.position).normalize().multiplyScalar(140); L.target.position.copy(s.rpos).addScaledVector(f.T, 28); L.position.copy(L.target.position).add(w.sunD); L.target.updateMatrixWorld(); }
-  w.mesh.setObstacleTime(r.time); w.mesh.update(w.t, cam.cam.position); w.env.update(w.t, vdt, cam.cam.position); w.fx.update(vdt, w.t, cam.cam);
+  w.mesh.setObstacleTime(r.time); w.mesh.update(w.t, cam.cam.position); w.env.update(w.t, vdt, cam.cam.position); w.items?.update(w.t, vdt, cam.cam.position); w.fx.update(vdt, w.t, cam.cam);
   w.hit = Math.max(0, (w.hit || 0) - dt * 2.5); params3.speed = w.attract ? .2 : clamp((s.speed - 70) / 130, 0, .85); params3.nitro += (((s.nitro && !w.attract) ? 1 : 0) - params3.nitro) * Math.min(1, dt * 6); params3.hit = w.attract ? 0 : w.hit * .6; params3.time = time; params3.dt = vdt; if (params3.shock) { params3.shock.t += dt * 1.4; if (params3.shock.t > 1) params3.shock = null; }
   if (!w.attract) { audio.engine(paused ? null : s, w.track.inTunnel(s.s)); if (state === 'race') hud(w); }
   post.render(w.scene, cam.cam, params3);
@@ -223,7 +225,7 @@ function frame(now) {
 
 // ---------------------------------------------------------------- UI wiring
 const cycleCam = () => { const w = world; if (!w || w.attract) return; w.cam.mode = settings.camera = (w.cam.mode + 1) % 3; w.cam.reset(); save(); ui.event('notice', { text: ['CÂMERA EXTERNA', 'COCKPIT', 'CÂMERA DINÂMICA'][settings.camera], kind: 'info' }); };
-const setAbility = i => { const s = world?.race.local; if (s && !world.attract) { s.abilityIndex = i; audio.play('ui', .5); } };
+const setAbility = n => { const s = world?.race.local; if (s && !world.attract && n < s.powers.length) { s.abilityIndex = s.powers[n]; audio.play('ui', .5); } };
 const pause = b => { const w = world; if (!w || w.attract || w.done || state !== 'race') return; w.paused = b; ui.showPause(b); if (!w.online) b ? audio.suspend() : audio.resume(); if (!b) last = performance.now(); };
 const handlers = {
   settings, profile, save, net, startRace,
@@ -240,7 +242,7 @@ const handlers = {
 };
 function openGarage() { if (!garage) { garage = new Garage(renderer, quality()); garage.resize(W, H); } garage.setLook(profile.look); }
 for (let i = 0; i < 6; i++) input.on('ability' + (i + 1), () => setAbility(i));
-input.on('nextAbility', () => { const s = world?.race.local; if (s) setAbility((s.abilityIndex + 1) % 6); }); input.on('camera', cycleCam); input.on('pause', () => pause(!world?.paused)); input.on('settings', save);
+input.on('nextAbility', () => { const s = world?.race.local; if (s) setAbility((s.powers.indexOf(s.abilityIndex) + 1) % s.powers.length); }); input.on('camera', cycleCam); input.on('pause', () => pause(!world?.paused)); input.on('settings', save);
 input.on('respawn', () => { const w = world, s = w?.race.local; if (s && w.race.running && !w.done && !w.paused && s.respawnT <= 0) respawn(s, w.track, w.race.W); }); input.on('lookback', v => { if (world) world.cam.back = v; });
 const unlock = () => { audio.unlock(); audio.setVolumes(settings.music, settings.sfx); }; for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, unlock, { passive: true });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (world && !world.online) pause(true); audio.suspend(); } else if (!world?.paused) audio.resume(); });

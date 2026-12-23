@@ -1,5 +1,6 @@
 // DOM interface: menus, lobby, HUD, results. No three.js here. User text always goes through textContent.
-import { CLASSES, ABILITIES, BOT_LEVELS, MODES, GP_POINTS, LIVERIES, TRAILS, NITRO_FX, DEFAULT_LOOK } from './config.js';
+import { portrait } from './portraits.js';
+import { CLASSES, ABILITIES, PILOTS, pilotOf, BOT_LEVELS, MODES, GP_POINTS, LIVERIES, TRAILS, NITRO_FX, DEFAULT_LOOK } from './config.js';
 import { TRACKS, trackById } from './tracks.js';
 
 const P = (d, x = '') => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/>${x}</svg>`;
@@ -7,8 +8,7 @@ const ICON = {
   back: P('M14 5 7 12l7 7M7 12h12'), next: P('m9 5 7 7-7 7'), minus: P('M5 12h14'), plus: P('M12 5v14M5 12h14'), check: P('m5 13 4 4L19 7'),
   pause: P('M8 5v14M16 5v14'), camera: P('M3 8h4l2-3h6l2 3h4v11H3z', '<circle cx="12" cy="13" r="3.5"/>'), full: P('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'),
   copy: P('M9 9h11v11H9zM15 9V4H4v11h5'), link: P('M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1'), rotate: P('M8 3h8v18H8zM3 9a8 8 0 0 0 1 8M21 15a8 8 0 0 0-1-8'),
-  overdrive: P('M13 2 5 14h6l-1 8 9-13h-7z'), shield: P('M12 3 20 6v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z'), shockwave: P('M12 10.5v3', '<circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="9.5"/>'),
-  phase: P('M5 4h9v12H5zM10 8h9v12h-9z'), gravity: P('M12 20V6M6 11l6-6 6 6M5 20h14M5 3h14'), stabil: P('M6 4v7a6 6 0 0 0 12 0V4M6 8h4M14 8h4M10 4v7a2 2 0 0 0 4 0V4M6 4h4M14 4h4'),
+  ...Object.fromEntries(ABILITIES.map(a => [a.id, P(a.icon)])),
   trophy: P('M7 4h10v5a5 5 0 0 1-10 0zM7 6H3c0 3 1.5 5 4.5 5M17 6h4c0 3-1.5 5-4.5 5M12 14v4M8 20h8'),
   race: P('M5 21V4h13l-3 4 3 4H5'), gp: P('M3 20h18M5 20v-6h4v6M10 20V8h4v12M15 20v-9h4v9'), time: P('M12 9v5l3 2M10 2h4', '<circle cx="12" cy="14" r="8"/>'), elim: P('M12 2v5M12 17v5M2 12h5M17 12h5', '<circle cx="12" cy="12" r="7"/>'), battle: P('m4 4 14 14M20 4 6 18M4 15l5 5M20 15l-5 5'), free: P('M2 17c5 0 5-10 10-10s5 10 10 10'),
 };
@@ -22,14 +22,14 @@ const fmtHud = t => { const ds = Math.floor(t * 100), m = Math.floor(ds / 6000);
 const cln = (v, a, b) => Math.max(a, Math.min(b, v));
 const DIFF = ['', 'Iniciante', 'Média', 'Alta', 'Muito alta', 'Extrema'];
 const SW = ['#c8102e', '#ff6a13', '#ffc72c', '#3ddc84', '#19e3ff', '#2d6bff', '#8a3ffc', '#ff2bd6', '#e8ecf1', '#5b6472', '#12151c'];
-const BACK = { modes: 'menu', tracks: 'modes', championship: 'menu', garage: 'menu', online: 'menu', records: 'menu', settings: 'menu', help: 'menu' };
+const BACK = { modes: 'menu', tracks: 'modes', championship: 'menu', garage: 'menu', online: 'menu', records: 'menu', settings: 'menu', help: 'menu', pilots: 'tracks' };
 const modeById = id => MODES.find(m => m.id === id) || MODES[0];
 
 export class UI {
   constructor(root, handlers) {
     this.root = root; this.h = handlers; this.screen = 'none'; this.shapes = {}; this.cache = new Map(); this.netRef = null; this.netStatus = ''; this.busy = false; this.joinCode = '';
     const p = this.h.profile || {}, last = p.lastSetup || {};
-    this.setup = { mode: 'race', trackId: TRACKS[0].id, laps: 3, bots: 7, level: 2, ability: 0, ...last };
+    this.setup = { mode: 'race', trackId: TRACKS[0].id, laps: 3, bots: 7, level: 2, ...last };
     this.room = { trackId: this.setup.trackId, laps: 3, mode: 'race', total: 6, bots: 3, level: 2 };
     this.garageTab = 'cls';
     this.stage = h('div', 'stage'); this.hudEl = this._buildHud(); this.pauseEl = h('div', 'pause'); this.pauseEl.hidden = true;
@@ -87,13 +87,13 @@ export class UI {
     if (race) { this._resetHud(); this.hudEl.classList.toggle('mode-solo', false); }
     if (screen === 'results') { this.showResults(data); return; }
     this.stage.replaceChildren(); clearTimeout(this._cdT);
-    const f = { menu: '_menu', modes: '_modes', tracks: '_tracks', garage: '_garage', online: '_online', championship: '_champ', records: '_records', settings: '_settings', help: '_help' }[screen];
+    const f = { menu: '_menu', modes: '_modes', tracks: '_tracks', pilots: '_pilots', garage: '_garage', online: '_online', championship: '_champ', records: '_records', settings: '_settings', help: '_help' }[screen];
     if (f) { const el = this[f](data); el.classList.add('screen', 's-' + screen); this.stage.append(el); if (!document.body.classList.contains('touch')) el.querySelector('[data-auto]')?.focus({ preventScroll: true }); }
     if (prev !== screen) this.h.navigate?.(screen);
     if (f && screen === 'tracks') this.h.previewTrack?.(this.setup.trackId);
   }
   _go(s, d) { this.show(s, d); }
-  _back() { const to = this.screen === 'tracks' && this.data?.from ? this.data.from : BACK[this.screen]; if (!to) return; this._sfx('uiBack'); this._go(to); }
+  _back() { const to = (this.screen === 'tracks' || this.screen === 'pilots') && this.data?.from ? this.data.from : BACK[this.screen]; if (!to) return; this._sfx('uiBack'); this._go(to); }
   _frame(title, sub, body, foot, cls = '') {
     const b = attr(h('button', 'back', svg('back')), { type: 'button', 'aria-label': 'Voltar' }); on(b, () => this._back());
     return h('section', 'panel ' + cls, h('header', 'head', b, h('div', '', h('h1', '', title), sub && h('p', '', sub))), h('div', 'body', body), foot && h('footer', 'foot', foot));
@@ -143,10 +143,16 @@ export class UI {
     const bs = TRACKS.map(d => { const b = attr(h('button', 'tmini', this._outline(d.id), h('span', '', d.name)), { type: 'button', 'aria-pressed': String(d.id === get()) }); b.style.setProperty('--t', d.color); return on(b, () => { this._sfx('ui'); set(d.id); bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); this.h.previewTrack?.(d.id); }); });
     row.append(...bs); draw(); return [big, row];
   }
-  _abilityPick() {
-    const S = this.setup, desc = h('p', 'adesc'), draw = () => { const a = ABILITIES[S.ability]; desc.replaceChildren(h('b', '', a.name), ' ' + a.desc + ' Recarga: ' + a.cooldown + ' s.'); };
-    const bs = ABILITIES.map((a, i) => { const b = attr(h('button', 'abtn', svg(a.id)), { type: 'button', 'aria-label': a.name, title: a.name, 'aria-pressed': String(i === S.ability) }); b.style.setProperty('--a', a.color); return on(b, () => { this._sfx('ui'); S.ability = i; bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); }); }); draw();
-    return h('div', 'apick', h('label', '', 'Habilidade inicial'), h('div', 'arow', bs), desc);
+  // pilot cards + the chosen one's powers. Saves to the profile; `after` lets the lobby tell the others.
+  _pilotPick(after) {
+    const L = this.h.profile.look, info = h('div', 'pinfo'), pic = q => { const e = h('span', 'pic'); e.innerHTML = portrait(q); return e; };
+    const draw = () => { const q = pilotOf(L); document.body.style.setProperty('--pc', q.color); info.replaceChildren(h('div', 'pbig', pic(q)), h('div', 'ptxt', h('h2', '', q.name), h('p', 'role', q.role), h('p', 'pdesc', q.desc), h('ul', 'pows', q.powers.map(i => { const a = ABILITIES[i], e = h('li', '', svg(a.id), h('div', '', h('b', '', a.name), h('small', '', a.desc))); e.style.setProperty('--a', a.color); return e; })))); };
+    const bs = PILOTS.map((q, i) => { const b = attr(h('button', 'pcard', pic(q), h('b', '', q.name), h('span', 'pic3', q.powers.map(k => { const e = svg(ABILITIES[k].id); e.style.color = ABILITIES[k].color; return e; }))), { type: 'button', 'aria-pressed': String(i === (L.pilot | 0)), 'aria-label': `${q.name}, ${q.role}` }); b.style.setProperty('--a', q.color); return on(b, () => { this._sfx('ui'); this.h.setLook?.({ pilot: i }); L.pilot = i; bs.forEach(x => x.setAttribute('aria-pressed', String(x === b))); draw(); after?.(); }); });
+    draw(); return h('div', 'pilots', h('div', 'pgrid', bs), info);
+  }
+  _pilots(data) {
+    const time = data.cfg?.mode === 'time', go = this._btn(data.cfg?.mode === 'free' ? 'COMEÇAR TREINO' : 'CORRER', () => this.h.startRace(data.cfg), 'primary big'); go.dataset.auto = 1;
+    return this._frame('ESCOLHA SEU PILOTO', time ? 'No Time Attack ninguém usa poderes. Só o nitro.' : 'Cada piloto usa só os seus três poderes. Pegue os itens na pista para carregá-los. O nitro é de todos.', this._pilotPick(), go, 'full');
   }
   _levels(get, set) { return this._seg('Nível dos bots', BOT_LEVELS.map(l => [l.id, l.name]), get(), set, 'wrap'); }
 
@@ -167,14 +173,14 @@ export class UI {
   }
   _tracks(data) {
     const S = this.setup; if (data.mode) S.mode = data.mode; else if (S.mode === 'gp') S.mode = 'race'; const m = modeById(S.mode), solo = m.id === 'time' || m.id === 'free'; if (m.id === 'elim' && S.bots < 1) S.bots = 7;
-    const cfg = h('div', 'cfg', h('div', 'duo', m.id !== 'elim' && m.id !== 'free' && this._step('Voltas', () => S.laps, v => { S.laps = v; }, 1, 5), !solo && this._step('Bots', () => S.bots, v => { S.bots = v; }, m.id === 'elim' ? 1 : 0, 9)), !solo && this._levels(() => S.level, v => { S.level = v; }), this._abilityPick());
-    const go = this._btn(m.id === 'free' ? 'COMEÇAR TREINO' : 'INICIAR CORRIDA', () => { this._save(); this.h.startRace({ mode: S.mode, trackId: S.trackId, laps: S.laps, bots: solo ? 0 : S.bots, level: S.level, ability: S.ability }); }, 'primary big'); go.dataset.auto = 1;
+    const cfg = h('div', 'cfg', h('div', 'duo', m.id !== 'elim' && m.id !== 'free' && this._step('Voltas', () => S.laps, v => { S.laps = v; }, 1, 5), !solo && this._step('Bots', () => S.bots, v => { S.bots = v; }, m.id === 'elim' ? 1 : 0, 9)), !solo && this._levels(() => S.level, v => { S.level = v; }));
+    const go = this._btn('ESCOLHER PILOTO', () => { this._save(); this._go('pilots', { from: 'tracks', cfg: { mode: S.mode, trackId: S.trackId, laps: S.laps, bots: solo ? 0 : S.bots, level: S.level } }); }, 'primary big'); go.dataset.auto = 1;
     return this._frame(m.name, m.desc, h('div', 'setup', h('div', 'tcol', this._trackPick(() => S.trackId, v => { S.trackId = v; })), cfg), go, 'wide');
   }
   _champ() {
     const S = this.setup, cal = TRACKS.map((d, i) => { const e = h('li', '', h('i', '', String(i + 1)), this._outline(d.id), h('b', '', d.name)); e.style.setProperty('--t', d.color); return e; });
-    const go = this._btn('INICIAR CAMPEONATO', () => { S.mode = 'gp'; this._save(); this.h.startRace({ mode: 'gp', trackId: TRACKS[0].id, laps: S.laps, bots: Math.max(1, S.bots), level: S.level, ability: S.ability }); }, 'primary big'); go.dataset.auto = 1;
-    return this._frame('GRAND PRIX', TRACKS.length + ' etapas. Quem somar mais pontos leva a taça.', [h('ol', 'cal', cal), h('div', 'ptsrow', h('label', '', 'Pontos por posição'), h('div', '', GP_POINTS.map((p, i) => h('span', '', h('small', '', (i + 1) + 'º'), String(p))))), h('div', 'cfg', h('div', 'duo', this._step('Voltas', () => S.laps, v => { S.laps = v; }, 1, 5), this._step('Bots', () => Math.max(1, S.bots), v => { S.bots = v; }, 1, 9)), this._levels(() => S.level, v => { S.level = v; }), this._abilityPick())], go);
+    const go = this._btn('ESCOLHER PILOTO', () => { S.mode = 'gp'; this._save(); this._go('pilots', { from: 'championship', cfg: { mode: 'gp', trackId: TRACKS[0].id, laps: S.laps, bots: Math.max(1, S.bots), level: S.level } }); }, 'primary big'); go.dataset.auto = 1;
+    return this._frame('GRAND PRIX', TRACKS.length + ' etapas. Quem somar mais pontos leva a taça.', [h('ol', 'cal', cal), h('div', 'ptsrow', h('label', '', 'Pontos por posição'), h('div', '', GP_POINTS.map((p, i) => h('span', '', h('small', '', (i + 1) + 'º'), String(p))))), h('div', 'cfg', h('div', 'duo', this._step('Voltas', () => S.laps, v => { S.laps = v; }, 1, 5), this._step('Bots', () => Math.max(1, S.bots), v => { S.bots = v; }, 1, 9)), this._levels(() => S.level, v => { S.level = v; }))], go);
   }
   _records() {
     const p = this.h.profile || {}, r = p.records || {};
@@ -184,16 +190,16 @@ export class UI {
   _settingsBody() {
     const s = this.h.settings, ap = () => { this.h.applySettings?.(); dispatchEvent(new Event('fr-settings')); this._save(); }, touch = document.body.classList.contains('touch');
     return h('div', 'cfg', this._seg('Qualidade', [['auto', 'Auto'], ['low', 'Baixa'], ['medium', 'Média'], ['high', 'Alta'], ['ultra', 'Ultra']], s.quality, v => { s.quality = v; this.h.setQuality?.(v); this._save(); }, 'wrap'), document.body.classList.contains('paused') && h('p', 'qhint', 'Sombras e cenário mudam na próxima corrida.'), this._slider('Música', s.music ?? .6, v => { s.music = v; ap(); }), this._slider('Efeitos', s.sfx ?? .8, v => { s.sfx = v; ap(); }),
-      this._seg('Câmera', [[0, 'Externa'], [1, 'Cockpit'], [2, 'Dinâmica']], s.camera ?? 0, v => { s.camera = v; ap(); }), touch && this._seg('Direção no toque', [['buttons', 'Botões'], ['joystick', 'Joystick']], s.touchMode || 'buttons', v => { s.touchMode = v; ap(); }), touch && this._toggle('Aceleração automática', 'Libera o polegar direito para nitro e drift', s.autoThrottle, v => { s.autoThrottle = v; ap(); }),
+      this._seg('Câmera', [[0, 'Externa'], [1, 'Cockpit'], [2, 'Dinâmica']], s.camera ?? 0, v => { s.camera = v; ap(); }), touch && this._seg('Direção no toque', [['buttons', 'Botões'], ['joystick', 'Joystick']], s.touchMode || 'buttons', v => { s.touchMode = v; ap(); }),
       this._toggle('Assistência de direção', 'Suaviza a entrada nas curvas', s.assist, v => { s.assist = v; ap(); }), this._toggle('Inverter inclinação no ar', null, s.invertPitch, v => { s.invertPitch = v; ap(); }), this._toggle('Tremor de câmera', null, s.shake, v => { s.shake = v; ap(); }), this._toggle('Mostrar FPS', null, s.showFps, v => { s.showFps = v; ap(); if (!v) this.setFps(''); }));
   }
   _settings() { return this._frame('CONFIGURAÇÕES', null, this._settingsBody()); }
   _help() {
     const K = (keys, t) => h('div', 'k', h('span', '', keys.map(k => h('kbd', '', k))), h('p', '', t)), sec = (t, ...c) => h('section', 'hs', h('h2', '', t), c), touch = document.body.classList.contains('touch');
-    const kb = sec('Teclado', K(['W', 'S'], 'Acelerar e frear. No ar, mergulho e flip'), K(['A', 'D'], 'Direção. No ar, barrel roll'), K(['Espaço'], 'Nitro'), K(['Shift'], 'Drift'), K(['E'], 'Usar habilidade'), K(['Q', '1-6'], 'Trocar habilidade'), K(['R'], 'Voltar à pista'), K(['C', 'B'], 'Mudar câmera, olhar para trás'), K(['Esc'], 'Pausar'));
-    const tc = sec('Toque', h('p', '', 'Lado esquerdo dirige. Lado direito tem nitro, freio, drift e poder. Com AUTO ligado a nave acelera sozinha.'), h('p', '', 'No ar, o painel de manobras cresce acima da direção: use-o para barrel rolls e flips. Toque nos ícones para trocar de habilidade.'));
-    const gp = sec('Controle', K(['LS'], 'Direção'), K(['RT', 'LT'], 'Acelerar e frear'), K(['A', 'B'], 'Nitro e drift'), K(['X'], 'Usar habilidade'), K(['LB', 'RB'], 'Barrel roll no ar'), K(['Y'], 'Câmera'));
-    const tips = sec('Técnica', h('p', '', 'Drift nas curvas, aros, manobras e placas de impulso recarregam a energia do nitro.'), h('p', '', 'Antes do pouso, alinhe a nave com a pista: um pouso perfeito dá velocidade, um torto tira.'), h('p', '', 'No gelo, freie cedo e segure o drift por mais tempo. Loops pedem velocidade: entre neles acelerando.'));
+    const kb = sec('Teclado', K(['W', 'S'], 'Acelerar e frear. No ar, mergulho e flip'), K(['A', 'D'], 'Direção. No ar, barrel roll'), K(['Espaço'], 'Nitro'), K(['Shift'], 'Drift'), K(['E'], 'Usar poder'), K(['Q', '1-6'], 'Trocar poder'), K(['R'], 'Voltar à pista'), K(['C', 'B'], 'Mudar câmera, olhar para trás'), K(['Esc'], 'Pausar'));
+    const tc = sec('Toque', h('p', '', 'Lado esquerdo dirige. Lado direito tem acelerador, nitro, freio, drift e poder. Segure Acelerar para andar; Nitro acelera junto.'), h('p', '', 'No ar, o painel de manobras cresce acima da direção: use-o para barrel rolls e flips. Toque nos ícones para trocar de poder.'));
+    const gp = sec('Controle', K(['LS'], 'Direção'), K(['RT', 'LT'], 'Acelerar e frear'), K(['A', 'B'], 'Nitro e drift'), K(['X'], 'Usar poder'), K(['LB', 'RB'], 'Barrel roll no ar'), K(['Y'], 'Câmera'));
+    const tips = sec('Técnica', h('p', '', 'Poderes não recarregam sozinhos: passe por cima do item na pista. Só aparecem os itens dos três poderes do seu piloto.'), h('p', '', 'Drift nas curvas, aros, manobras e placas de impulso recarregam a energia do nitro.'), h('p', '', 'Antes do pouso, alinhe a nave com a pista: um pouso perfeito dá velocidade, um torto tira.'), h('p', '', 'No gelo, freie cedo e segure o drift por mais tempo. Loops pedem velocidade: entre neles acelerando.'));
     return this._frame('COMO JOGAR', null, h('div', 'help', touch ? [tc, tips, gp, kb] : [kb, tips, gp, tc]));
   }
 
@@ -238,7 +244,7 @@ export class UI {
   }
   _drawOnline(force) {
     const B = this._onBody; if (!B || this.screen !== 'online') return; const R = this.h.net?.room;
-    const key = JSON.stringify(R ? { ...R, players: R.players.map(p => ({ ...p, ping: 0, look: p.look?.color })) } : 0);
+    const key = JSON.stringify(R ? { ...R, players: R.players.map(p => ({ ...p, ping: 0, look: p.look?.color + '/' + p.look?.pilot })) } : 0);
     if (!force && key === this._onKey) { for (const p of R?.players || []) { const n = B.querySelector(`[data-ping="${CSS.escape(p.id)}"]`); if (n) n.textContent = this._ping(p); } return; } this._onKey = key;
     const err = this.netErrText && attr(h('p', 'err', this.netErrText), { role: 'alert' }); this._stEl = h('span', '', this.netStatus || (R ? 'Conectado' : this.busy ? 'Conectando…' : this.h.net ? 'Pronto para conectar' : 'Carregando rede…'));
     const st = h('div', 'nst' + (R ? ' ok' : ''), h('i'), this._stEl, R?.transport && h('em', '', String(R.transport)));
@@ -253,12 +259,12 @@ export class UI {
     this._accent(C.trackId); const codeEl = h('b', 'rcode', R.code), linkEl = h('span', 'rlink', R.link || '');
     const slot = (n, kind, name, extra, col) => { const e = h('li', 'slot ' + kind, h('i', '', String(n)), h('b', '', name), h('em', '', { hum: 'HUMANO', bot: 'BOT', free: 'LIVRE' }[kind]), extra); if (col) e.style.setProperty('--t', col); return e; };
     const slots = []; let n = 1;
-    for (const p of R.players) slots.push(slot(n++, 'hum', p.name + (p.id === R.myId ? ' (você)' : ''), h('span', 'sx', p.isHost && h('u', 'host', 'ANFITRIÃO'), p.connected === false ? h('u', 'bad', 'RECONECTANDO') : !p.isHost && h('u', p.ready ? 'good' : '', p.ready ? 'PRONTO' : 'AGUARDANDO'), attr(h('s', '', this._ping(p)), { 'data-ping': p.id })), p.look?.color));
+    for (const p of R.players) slots.push(slot(n++, 'hum', p.name + (p.id === R.myId ? ' (você)' : ''), h('span', 'sx', p.isHost && h('u', 'host', 'ANFITRIÃO'), p.connected === false ? h('u', 'bad', 'RECONECTANDO') : !p.isHost && h('u', p.ready ? 'good' : '', p.ready ? 'PRONTO' : 'AGUARDANDO'), h('u', '', pilotOf(p.look).name), attr(h('s', '', this._ping(p)), { 'data-ping': p.id })), p.look?.color));
     const free = Math.max(0, C.total - R.players.length - C.bots); for (let i = 0; i < free; i++) slots.push(slot(n++, 'free', 'Vaga aberta')); for (let i = 0; i < C.bots; i++) slots.push(slot(n++, 'bot', 'Bot ' + (i + 1), h('span', 'sx', h('u', '', BOT_LEVELS[C.level]?.name || ''))));
     let two = false; const leave = this._btn('SAIR DA SALA', (e, b) => { if (!two && R.players.length > 1) { two = true; b.lastChild.textContent = 'CONFIRMAR SAÍDA'; return; } try { this.h.net.leave(); } catch { /* already gone */ } this.netStatus = ''; this._drawOnline(true); }, 'ghost');
     const main = R.isHost ? this._btn('INICIAR CORRIDA', () => this.h.startOnline?.(), 'primary big') : this._btn(me?.ready ? 'CANCELAR PRONTO' : 'ESTOU PRONTO', () => this.h.net.setReady(!me?.ready), (me?.ready ? '' : 'primary') + ' big');
     const d = trackById(C.trackId), cfg = R.isHost ? [h('div', 'tcol', this._trackPick(() => C.trackId, v => upd({ trackId: v }))), this._roomCfg(C, upd, R.players.length)] : [h('div', 'ro', this._outline(d.id, 'big'), h('h2', '', d.name), h('p', '', `${modeById(C.mode).name} · ${C.laps} ${C.laps > 1 ? 'voltas' : 'volta'} · ${C.total} participantes · ${C.bots} bots (${BOT_LEVELS[C.level]?.name})`))];
-    B.replaceChildren(st, ...(err ? [err] : []), h('div', 'rtop', h('div', '', h('small', '', 'Código da sala'), codeEl), h('div', 'rbtn', this._btn('Copiar código', () => this._copy(R.code, 'Código copiado', codeEl), '', 'copy'), R.link && this._btn('Copiar link', () => this._copy(R.link, 'Link copiado', linkEl), '', 'link')), R.link && linkEl), h('div', 'setup', h('div', '', h('ol', 'slots', slots), h('div', 'ract', main, leave), R.isHost && others.length > 0 && !allReady && h('p', 'hint', 'Nem todos estão prontos. Você ainda pode iniciar.')), h('div', '', cfg)));
+    B.replaceChildren(st, ...(err ? [err] : []), h('div', 'rtop', h('div', '', h('small', '', 'Código da sala'), codeEl), h('div', 'rbtn', this._btn('Copiar código', () => this._copy(R.code, 'Código copiado', codeEl), '', 'copy'), R.link && this._btn('Copiar link', () => this._copy(R.link, 'Link copiado', linkEl), '', 'link')), R.link && linkEl), h('div', 'setup', h('div', '', h('ol', 'slots', slots), h('div', 'ract', main, leave), R.isHost && others.length > 0 && !allReady && h('p', 'hint', 'Nem todos estão prontos. Você ainda pode iniciar.')), h('div', '', cfg)), h('h2', 'ph', 'Seu piloto'), this._pilotPick(() => { const y = B.scrollTop; try { this.h.net.setProfile(this._me()); } catch { /* offline */ } B.scrollTop = y; }));
   }
   _ping(p) { return p.ping > 0 ? Math.round(p.ping) + ' ms' : p.id === this.h.net?.room?.myId ? '' : '…'; }
 
@@ -290,7 +296,7 @@ export class UI {
     g.innerHTML = `<svg viewBox="0 0 144 124" aria-hidden="true"><path class="g0" pathLength="100" d="${arc}"/><path class="g1" pathLength="100" d="${arc}"/><path class="gt" pathLength="100" d="M29.5 110A53 53 0 1 1 114.5 110"/></svg>`; r('arc', g.querySelector('.g1'));
     g.append(h('div', 'sp', r('speed', h('b', '', '0')), h('small', '', 'km/h')));
     N.bar = h('i'); r('energy', h('div', 'h-en', N.bar)); g.append(N.energy);
-    N.ab = ABILITIES.map((a, i) => { const b = tap(attr(h('button', 'ha', h('i'), svg(a.id), h('u', '', String(i + 1)), h('b')), { 'aria-label': a.name }), 'ability' + (i + 1)); b.style.setProperty('--a', a.color); return b; });
+    N.ab = [1, 2, 3].map(i => tap(h('button', 'ha', h('i'), h('span', 'ic'), h('u', '', String(i)), h('b')), 'ability' + i));
     N.big = h('div', 'habig', h('i'), r('bigIc', h('span')), r('bigCd', h('b'))); N.map = h('canvas', 'h-map');
     N.rows = Array.from({ length: 10 }, () => { const e = h('li', '', h('i'), h('em'), h('span'), h('b')); e.hidden = true; return e; });
     return attr(h('div', 'hud',
@@ -320,8 +326,11 @@ export class UI {
     const kmh = Math.round(s.speedKmh || 0); T(N.speed, String(kmh)); const a = Math.round(cln(kmh / 720, 0, 1) * 100); if (this._set('arc', a)) N.arc.style.strokeDashoffset = 100 - a;
     const en = Math.round(s.energy || 0); if (this._set('en', en)) { N.bar.style.transform = `scaleX(${en / 100})`; N.energy.classList.toggle('low', en < 15); } if (this._set('nit', !!s.nitro)) this.hudEl.classList.toggle('nitro', !!s.nitro);
     if (this._set('air', !!s.airborne)) document.body.classList.toggle('air', !!s.airborne);
-    if (this._set('ai', s.abilityIndex)) { const A = ABILITIES[s.abilityIndex] || ABILITIES[0]; N.ab.forEach((b, i) => b.classList.toggle('sel', i === s.abilityIndex)); N.bigIc.innerHTML = ICON[A.id]; T(N.abName, A.short); document.body.style.setProperty('--ab', A.color); const tb = document.querySelector('#touch .t-ability svg'); if (tb) tb.outerHTML = ICON[A.id]; }
-    for (let i = 0; i < 6; i++) { const c = s.cooldowns?.[i] || 0, m = s.abilityMax?.[i] || ABILITIES[i].cooldown, p = Math.ceil(cln(c / m, 0, 1) * 60) / 60, sec = c > .05 ? String(Math.ceil(c)) : ''; if (this._set('c' + i, p)) { N.ab[i].style.setProperty('--p', p); N.ab[i].classList.toggle('cd', p > 0); } T(N.ab[i].lastChild, sec); if (i === s.abilityIndex) { if (this._set('cb', p)) { document.body.style.setProperty('--cd', p); N.big.classList.toggle('cd', p > 0); document.body.classList.toggle('ab-cd', p > 0); } T(N.bigCd, sec); } }
+    if (this._set('pw', s.powers.join())) s.powers.forEach((k, i) => { const a = ABILITIES[k], b = N.ab[i]; b.children[1].innerHTML = ICON[a.id]; b.style.setProperty('--a', a.color); b.setAttribute('aria-label', a.name); });
+    const A = ABILITIES[s.abilityIndex], n = s.charges[s.abilityIndex];
+    if (this._set('ai', s.abilityIndex)) { N.ab.forEach((b, i) => b.classList.toggle('sel', s.powers[i] === s.abilityIndex)); N.bigIc.innerHTML = ICON[A.id]; document.body.style.setProperty('--ab', A.color); const tb = document.querySelector('#touch .t-ability svg'); if (tb) tb.outerHTML = ICON[A.id]; }
+    s.powers.forEach((k, i) => { const c = s.charges[k]; if (this._set('c' + i, c)) { N.ab[i].classList.toggle('cd', !c); N.ab[i].classList.toggle('has', !!c); T(N.ab[i].lastChild, c > 1 ? String(c) : ''); } });
+    if (this._set('cb', !!n)) { N.big.classList.toggle('cd', !n); document.body.classList.toggle('ab-cd', !n); } T(N.abName, s.mode === 'time' ? 'SEM PODERES' : n ? A.short : 'PEGUE NA PISTA');
     if (this._set('so', (s.combo || 0) > 1 || s.score > 0)) N.score.classList.toggle('on', this.v.so); T(N.scoreT, fmtN(s.score) + ' pts'); T(N.combo, s.combo > 1 ? 'x' + s.combo : ''); const cb = s.combo > 1 ? Math.round(cln(s.comboTime || 0, 0, 1) * 50) / 50 : 0; if (this._set('cbt', cb)) N.comboBar.style.transform = `scaleX(${cb})`;
     if (this._set('ww', !!s.wrongWay)) N.wrong.hidden = !s.wrongWay;
     const el = s.elimIn == null ? null : Math.ceil(s.elimIn); if (this._set('el', el)) { N.elim.hidden = el == null; if (el != null) { T(N.elimT, String(el)); N.elim.classList.toggle('hot', el <= 5); } }
@@ -346,6 +355,7 @@ export class UI {
     if (type === 'trick') { this._pop(this.n.tricks, h('div', 'trick', h('span', '', d.name), h('b', '', '+' + fmtN(d.points)), d.combo > 1 && h('i', '', 'x' + d.combo)), 1700, 3); return; }
     if (type === 'net') { this.toast(d.text, d.kind); return; }
     if (this.screen !== 'race') { if (d.text) this.toast(d.text, d.kind); return; }
+    if (type === 'power') { const i = [...this.n.ab].findIndex(b => b.getAttribute('aria-label') === ABILITIES[d.index].name), b = this.n.ab[i]; if (b) { b.classList.remove('got'); void b.offsetWidth; b.classList.add('got'); } return; }
     if (type === 'lap') this.notice('VOLTA ' + d.n, d.best ? 'good' : '', fmt(d.time) + (d.best ? '  melhor volta' : ''));
     else if (type === 'finalLap') this.notice('VOLTA FINAL', 'hot'); else if (type === 'perfect') this.notice('POUSO PERFEITO', 'good'); else if (type === 'record') this.notice('RECORDE', 'good', d.time ? fmt(d.time) : 'Novo melhor tempo');
     else if (type === 'eliminated') this.notice(d.isLocal ? 'VOCÊ FOI ELIMINADO' : 'ELIMINADO', 'bad', d.isLocal ? '' : d.name); else if (type === 'notice') this.notice(d.text, d.kind);

@@ -2,6 +2,7 @@
 // closed ribbon with an orthonormal frame (T forward, N up, R right) every ~2 m.
 // Every surface query in the game (physics, AI, rendering) goes through this class.
 import * as THREE from 'three';
+import { POWER_ROWS } from './config.js';
 
 export const GRAVITY = 40;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -150,10 +151,20 @@ export class Track {
       else if (k.type === 'branch') br = { s0: s, side: k.side || 1, off: k.off || 34, h: k.h || 0, w: k.w || 13 };
       else if (k.type === 'branchEnd') this.branches.push({ ...br, s1: s });
     }
-    this.obstacles.forEach((o, i) => o.id = i); this.rings.forEach((o, i) => o.id = i);
+    this.obstacles.forEach((o, i) => o.id = i); this.rings.forEach((o, i) => o.id = i); this.powers = this._placePowers();
     this.bounds = new THREE.Box3(); for (let i = 0; i < n; i++) this.bounds.expandByPoint(at(pos, i));
     // coarse XZ hash for scenery clearance
     this._grid = new Map(); for (let i = 0; i < n; i += 4) { const p = at(pos, i), k = Math.floor(p.x / 50) + ',' + Math.floor(p.z / 50); (this._grid.get(k) || this._grid.set(k, []).get(k)).push(i); }
+  }
+  // rows of three power items every ~480 m, kept away from gaps, landings, forks, obstacles and the grid
+  _placePowers() {
+    const out = [], L = this.length, n = Math.round(L / 480), near = (s, a, b, m0, m1) => { const u = this.wrap(s - a + m0); return u < this.wrap(b - a) + m0 + m1; };
+    const bad = s => s < 150 || s > L - 120 || this.gaps.some(g => near(s, g.s0, g.s1, 150, 170)) || this.branches.some(b => near(s, b.s0, b.s1, 60, 40)) || this.obstacles.some(o => near(s, o.s, o.s, 80, 45)) || this.boosts.some(b => near(s, b.s, b.s, 25, 25));
+    let last = -1e9; for (let i = 0; i < n; i++) {
+      const c = (i + .5) * L / n; let s = null; for (let d = 0; d < 230 && s === null; d += 10) for (const q of [c + d, c - d]) if (!bad(q) && q - last > 200) { s = q; break; }
+      if (s === null) continue; last = s; const set = POWER_ROWS[out.length / 3 % 2], x = Math.min(7, this.widthAt(s) / 2 - 4); for (let k = 0; k < 3; k++) out.push({ id: out.length, s, x: (k - 1) * x, ability: set[(k + i) % 3] });
+    }
+    return out;
   }
   wrap(s) { const L = this.length; s %= L; return s < 0 ? s + L : s; }
   // shortest signed distance a - b along the lap

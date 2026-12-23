@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="css/fonts/saira-xc-800.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css" onerror="window.__frNoCss=1">
 <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js","three/addons/":"./vendor/three/addons/"}}</script>
 </head>
 <body>
@@ -39,11 +39,12 @@
   var gl = null; try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) {}
   if (!gl) __frFail('Este navegador não oferece WebGL 2, necessário para o 3D. Atualize o navegador ou ative a aceleração de hardware nas configurações dele.');
   else { var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); }
+  if (window.__frNoCss) __frFail('Faltam arquivos do jogo nesta publicação (css/style.css).');
   addEventListener('error', function (e) { if (e.message) __frFail('O jogo encontrou um erro ao iniciar: ' + e.message); });
   addEventListener('unhandledrejection', function (e) { __frFail('O jogo encontrou um erro ao iniciar: ' + ((e.reason && e.reason.message) || e.reason)); });
 })();
 </script>
 <script src="vendor/peerjs.min.js" defer></script>
-<script type="module" src="js/main.js" onerror="__frFail('Não foi possível baixar os arquivos do jogo. Verifique a conexão. Se você abriu o arquivo direto do disco, use um servidor local.')"></script>
+<script type="module" src="js/main.js" onerror="__frFail('Não foi possível baixar os arquivos do jogo. Verifique a conexão ou se todos os arquivos foram publicados. Se você abriu o arquivo direto do disco, use um servidor local.')"></script>
 </body>
 </html>

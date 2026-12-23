@@ -24,15 +24,17 @@ Para testar no celular na mesma rede: `http://IP-DO-COMPUTADOR:8080`.
 
 | Ação | Teclado | Controle | Celular |
 |---|---|---|---|
-| Acelerar / frear | W S ou setas | RT / LT | automático / Freio |
+| Acelerar / frear | W S ou setas | RT / LT | Acelerar (ou Nitro) / Freio |
 | Direção | A D ou setas | analógico esquerdo | setas ou joystick |
 | Nitro | Espaço | A | Nitro |
 | Drift | Shift + direção | B | Drift |
 | Manobras no ar | Shift + A D (barrel roll), Shift + W S (flip) | analógico direito, LB / RB | botões de manobra |
-| Usar habilidade | E | X | Poder |
-| Trocar habilidade | Q ou 1 a 6 | direcional | ícones |
+| Usar poder | E | X | Poder |
+| Trocar poder | Q ou 1 a 3 | direcional | ícones |
 | Câmera / olhar para trás | C / B | Y / R3 | ícone |
 | Voltar à pista / pausa | R / Esc | Back / Start | ícone de pausa |
+
+Poderes: escolha o piloto antes da corrida. Cada um usa três poderes, e cada poder precisa ser pego na pista (o nitro é de todos).
 
 Dicas: drift, argolas, vácuo e manobras enchem a energia do nitro. Pouso alinhado dá impulso. As bifurcações cortam caminho por dentro da curva.
 
@@ -43,7 +45,7 @@ Dicas: drift, argolas, vácuo e manobras enchem a energia do nitro. Pouso alinha
 | `js/track.js`, `js/tracks.js` | geometria das pistas e catálogo dos 5 circuitos |
 | `js/physics.js` | física da nave (120 Hz fixos, interpolação visual) |
 | `js/ai.js` | pilotos bots e linha de corrida |
-| `js/race.js` | regras, voltas, habilidades, manobras, eliminação |
+| `js/race.js` | regras, voltas, itens e poderes, manobras, eliminação |
 | `js/vehicles.js`, `js/garage.js` | naves e garagem |
 | `js/trackmesh.js`, `js/environment.js`, `js/env/` | pista e cenários |
 | `js/fx.js`, `js/postfx.js`, `js/audio.js` | partículas, pós-processamento, som e música |
@@ -52,7 +54,7 @@ Dicas: drift, argolas, vácuo e manobras enchem a energia do nitro. Pouso alinha
 | `js/camera.js`, `js/main.js`, `js/config.js` | câmeras, integração, dados de balanceamento |
 
 **Nova pista:** acrescente um item em `js/tracks.js` usando `fwd`, `turn`, `loop`, `jump`, `twist` e `close`, rode `node tests/track-check.js` e escolha um tema existente ou crie outro em `js/env/`.
-**Nova nave ou habilidade:** `js/config.js`, depois o modelo em `js/vehicles.js` ou o efeito em `useAbility` (`js/race.js`).
+**Nova nave, piloto ou poder:** `js/config.js`, depois o modelo em `js/vehicles.js` ou o efeito em `useAbility` (`js/race.js`).
 
 ## Testes
 
@@ -64,6 +66,8 @@ node tests/spike.js           # estabilidade da física
 # com o servidor na porta 8100 (node server/static.js 8100) e Playwright instalado:
 node tests/flow.cjs saida                 # menu > garagem > corrida > resultado > revanche
 node tests/online-game.cjs relay|webrtc   # corrida online completa em dois navegadores
+node tests/pilots.cjs saida [mobile]      # tela de pilotos, pegar item, usar poder
+node tests/release-check.cjs            # o pacote publicado abre e corre
 node tests/net-e2e.cjs relay webrtc local claude
 ```
 
