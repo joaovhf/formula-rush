@@ -1,12 +1,12 @@
 # Relatório de entrega: FORMULA RUSH, NEO GRAVITY
 
-Tudo abaixo foi testado em Chromium com renderização por software, numa única máquina. Onde algo não foi testado, está dito.
+Os testes usaram Chromium sem placa de vídeo. Salvo indicação, rodaram numa única máquina. Onde algo não foi testado, está dito.
 
 ## Situação
 
 - O jogo está completo e jogável do menu ao resultado.
-- **Não existe site público.** Há uma cópia privada como artefato no claude.ai, visível só para o dono. A hospedagem gratuita está explicada no `README.md`.
-- O multiplayer funciona nos testes, mas **não foi validado entre redes diferentes pela internet**. Por isso não é declarado concluído.
+- **Site público:** https://joaovhf.github.io/formula-rush/ (GitHub Pages). Cada envio para o ramo `main` atualiza o site.
+- **Multiplayer testado pela internet:** duas máquinas separadas do GitHub Actions correram pelo site público, por WebRTC direto, e terminaram com a mesma classificação. Falta testar com pessoas em redes domésticas e de celular.
 
 ## O que foi feito
 
@@ -36,8 +36,11 @@ Tudo abaixo foi testado em Chromium com renderização por software, numa única
 | Corrida online por WebRTC, 2 navegadores independentes + 4 bots | Mesma classificação nos dois |
 | Abertura em 4 qualidades × 5 pistas (antes dos pilotos) | 20 de 20 |
 | 7 corridas seguidas, memória (antes dos pilotos) | Sem vazamento relevante |
+| **Corrida pela internet, 2 máquinas separadas + 4 bots, pelo site público** | Mesma classificação nas duas; 25 ms de atraso |
 
-No WebRTC, a sinalização passou pela internet (servidor público do PeerJS), mas os dados da corrida trafegaram dentro da mesma máquina.
+O teste pela internet pode ser repetido em Actions > Multiplayer pela internet. Nele o desenho fica desligado durante a corrida, porque essas máquinas não têm placa de vídeo.
+
+No WebRTC local, a sinalização passou pela internet (servidor público do PeerJS), mas os dados da corrida trafegaram dentro da mesma máquina.
 
 ## Auditoria independente
 
@@ -59,7 +62,7 @@ Um segundo auditor confere a entrega. Ele confirmou que o artefato tinha todos o
 
 - Desempenho (FPS) em placa de vídeo ou celular reais.
 - iPhone, Safari e Firefox.
-- Multiplayer entre redes diferentes. Algumas redes bloqueiam WebRTC direto; nesse caso use o relay de `server/`.
+- Multiplayer em redes domésticas, de empresa e 4G/5G. Algumas bloqueiam a conexão direta; nesse caso é preciso hospedar o relay de `server/`.
 - Multiplayer dentro do artefato do claude.ai (só em simulação).
 - Controle físico.
 - Som: ninguém ouviu o resultado.

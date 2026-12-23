@@ -1,5 +1,7 @@
 # FORMULA RUSH — NEO GRAVITY
 
+**Jogar agora: https://joaovhf.github.io/formula-rush/**
+
 Corrida antigravitacional 3D para navegador (Three.js, WebGL 2, Web Audio, WebRTC). Sem build, sem instalação, sem serviços pagos.
 Texturas, modelos, músicas e efeitos são gerados por código.
 
