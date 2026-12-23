@@ -165,7 +165,7 @@ function netFrame(w, now) {
 let last = performance.now(), fpsT = 0, fpsN = 0, slowT = 0, abilityHeld = false, time = 0;
 const hudS = { cooldowns: null, abilityMax: ABILITIES.map(a => a.cooldown), standings: [], dots: [] };
 function pollInput(w) {
-  const s = w.race.local, st = input.poll(); if (!s || w.done) return; if (params.has('auto')) { return; } const I = s.input, trick = st.trick || st.drift || input.touch?.roll || input.touch?.pitch;
+  const s = w.race.local, st = input.poll(); if (!s || w.done) return; if (params.has('auto')) { return; } const I = s.input, trick = st.trick;
   I.steer = st.steer; I.throttle = st.throttle; I.brake = s.airborne ? 0 : st.brake; I.drift = st.drift; I.nitro = st.nitro; I.roll = trick ? st.roll : 0; I.pitch = trick ? st.pitch : 0;
   if (st.ability && !abilityHeld && w.race.running) { if (!w.race.useAbility(s) && w.race.mode !== 'time') audio.play('uiBack', .5); } abilityHeld = st.ability;
 }

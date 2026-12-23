@@ -65,20 +65,20 @@ export class Input {
     let throttle = Math.max(up, T.accel), brake = Math.max(down, T.brake);
     let nitro = k.has('Space') || T.nitro > 0 || this.latch.has('nitro'), drift = dn('ShiftLeft', 'ShiftRight') > 0 || T.drift > 0, ability = k.has('KeyE') || T.ability > 0 || this.latch.has('ability');
     if (touching && this.settings.autoThrottle && !brake) throttle = 1;
-    this.latch.clear();
+    this.latch.clear(); let trick = drift || T.roll !== 0 || T.pitch !== 0;
     // gamepad (standard mapping)
     let gp = null; try { for (const g of navigator.getGamepads?.() || []) if (g && g.connected && g.axes.length >= 2) { gp = g; break; } } catch { /* blocked by permissions policy */ }
     if (gp) {
       const b = i => gp.buttons[i]?.value || (gp.buttons[i]?.pressed ? 1 : 0), ax = dead(gp.axes[0] || 0), curve = Math.sign(ax) * Math.pow(Math.abs(ax), 1.35);
       steer += curve + b(15) - b(14); roll += ax + dead(gp.axes[2] || 0) + b(5) - b(4); pitch += dead(gp.axes[1] || 0) + dead(gp.axes[3] || 0);
       throttle = Math.max(throttle, b(7) > .04 ? b(7) : 0); brake = Math.max(brake, b(6) > .04 ? b(6) : 0);
-      nitro ||= b(0) > .5; drift ||= b(1) > .5; ability ||= b(2) > .5;
+      nitro ||= b(0) > .5; drift ||= b(1) > .5; trick ||= drift || b(4) > .5 || b(5) > .5 || !!dead(gp.axes[2] || 0, .3) || !!dead(gp.axes[3] || 0, .3); ability ||= b(2) > .5;
       const race = has('in-race');
       const edge = (i, a) => { const d = b(i) > .5; if (d && !this.pad[i] && race && (a === 'pause' || !has('paused'))) this.emit(a); this.pad[i] = d; };
       edge(3, 'camera'); edge(9, 'pause'); edge(8, 'respawn'); edge(12, 'nextAbility'); edge(13, 'nextAbility');
       const lb = b(11) > .5; if (lb !== !!this.pad.lb) { this.pad.lb = lb; s.lookback = lb; this.emit('lookback', lb); }
     }
-    s.steer = clamp(steer); s.throttle = clamp(throttle, 0, 1); s.brake = clamp(brake, 0, 1); s.drift = drift; s.nitro = nitro; s.ability = ability;
+    s.steer = clamp(steer); s.throttle = clamp(throttle, 0, 1); s.brake = clamp(brake, 0, 1); s.drift = drift; s.nitro = nitro; s.ability = ability; s.trick = trick;
     s.roll = clamp(roll); s.pitch = clamp(this.settings.invertPitch ? -pitch : pitch);
     return s;
   }
