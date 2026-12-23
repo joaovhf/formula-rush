@@ -11,7 +11,7 @@ export const TRACKS = [
         .turn(-75, 140, { bank: 42 }).fwd(40).mark('obst', { kind: 'slider', amp: 9, speed: 1.4 }).fwd(60)
         .turn(95, 130, { climb: 10, bank: 45 }).mark('gate').mark('boost', { x: 0 }).twist(190, 360).fwd(40).turn(60, 190, { climb: -8 }).close(1.1).mark('gate', { ds: -700 }).mark('boost', { ds: -600, x: -6 }).mark('obst', { ds: -420, kind: 'crusher', x: 6, speed: 1.2, hw: 4 }).mark('boost', { ds: -200, x: 5 });
     } },
-  { id: 'ice', name: 'ICE STORM', theme: 'ice', laps: 3, grip: .72, difficulty: 3, desc: 'Planeta congelado sob a aurora. Pouca aderência: freie cedo e deslize com precisão.', color: '#8fe9ff', color2: '#6dffb5',
+  { id: 'ice', name: 'ICE STORM', theme: 'ice', laps: 3, grip: .62, difficulty: 3, desc: 'Planeta congelado sob a aurora. Pouca aderência: freie cedo e deslize com precisão.', color: '#8fe9ff', color2: '#6dffb5',
     builder: { y: 60, width: 32 },
     build(b) {
       b.mark('gate').fwd(130).mark('boost', { x: 0 }).fwd(90).turn(-70, 190, { climb: 14 }).fwd(60).hill(180, 16)

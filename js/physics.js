@@ -86,13 +86,14 @@ export function stepShip(sh, dt, W) {
     // --- yaw
     const vf = v.dot(sh.fwd), sp = Math.abs(vf), dr = I.drift && Math.abs(sh.steer) > .15 && sp > 45;
     sh.drift += ((dr ? 1 : 0) - sh.drift) * Math.min(1, dt * (dr ? 5 : 3.2));
-    const grip = C.grip * (stab ? 1.9 : W.grip) * (1 - sh.drift * .62) * (sh.spin ? .5 : 1);
-    const want = sh.steer * C.turn * clamp(sp / 28, 0, 1) * (1 - .22 * clamp(sp / 150, 0, 1)) * (1 + sh.drift * .42) * (1 + (I.brake > 0 ? .22 : 0)) * Math.sign(vf || 1);
+    const grip = C.grip * (stab ? 1.9 : W.grip) * (1 - sh.drift * .74) * (sh.spin ? .5 : 1);
+    const want = sh.steer * C.turn * clamp(sp / 28, 0, 1) * (1 - .46 * clamp(sp / 140, 0, 1)) * (1 + sh.drift * .6) * (1 + (I.brake > 0 ? .22 : 0)) * Math.sign(vf || 1);
     sh.yawV += (want - sh.yawV) * Math.min(1, dt * (6 + C.stab * .6));
     const follow = sh.assist * vs * f.kR / Math.max(.4, 1 - x * f.kR);
     sh.fwd.addScaledVector(_r, (sh.yawV + follow + sh.spin) * dt); sh.fwd.addScaledVector(sh.up, -sh.fwd.dot(sh.up)).normalize(); _r.crossVectors(sh.fwd, sh.up).normalize();
     if (sh.spin) { sh.spin *= Math.exp(-dt * (2.2 + C.stab * .25 + (stab ? 6 : 0))); if (Math.abs(sh.spin) < .03) sh.spin = 0; }
-    // self-aligning heading: gentle pull toward the direction of travel
+    // magnetic self-alignment: hands off the stick, the nose settles along the track
+    if (sh.assist && vf > 25) { const a = sh.assist * (1.5 - 1.25 * Math.min(1, Math.abs(I.steer) * 1.6)) * (1 - sh.drift) * dt; sh.fwd.addScaledVector(f.R, -sh.fwd.dot(f.R) * a).normalize(); }
     // --- drive
     const q = vf / top; let af = sh.rpm * acc - acc * q * Math.abs(q); if (vf > top) af = -acc * .9 * (q - 1) - (sh.boost > 0 || sh.nitro ? 0 : 9);
     if (I.brake > 0) af -= vf > 3 ? 78 * I.brake : (vf > -16 ? 26 * I.brake : 0);

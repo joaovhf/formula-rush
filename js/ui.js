@@ -167,14 +167,14 @@ export class UI {
   }
   _tracks(data) {
     const S = this.setup; if (data.mode) S.mode = data.mode; else if (S.mode === 'gp') S.mode = 'race'; const m = modeById(S.mode), solo = m.id === 'time' || m.id === 'free'; if (m.id === 'elim' && S.bots < 1) S.bots = 7;
-    const cfg = h('div', 'cfg', m.id !== 'elim' && m.id !== 'free' && this._step('Voltas', () => S.laps, v => { S.laps = v; }, 1, 5), !solo && this._step('Bots', () => S.bots, v => { S.bots = v; }, m.id === 'elim' ? 1 : 0, 9), !solo && this._levels(() => S.level, v => { S.level = v; }), this._abilityPick());
+    const cfg = h('div', 'cfg', h('div', 'duo', m.id !== 'elim' && m.id !== 'free' && this._step('Voltas', () => S.laps, v => { S.laps = v; }, 1, 5), !solo && this._step('Bots', () => S.bots, v => { S.bots = v; }, m.id === 'elim' ? 1 : 0, 9)), !solo && this._levels(() => S.level, v => { S.level = v; }), this._abilityPick());
     const go = this._btn(m.id === 'free' ? 'COMEÇAR TREINO' : 'INICIAR CORRIDA', () => { this._save(); this.h.startRace({ mode: S.mode, trackId: S.trackId, laps: S.laps, bots: solo ? 0 : S.bots, level: S.level, ability: S.ability }); }, 'primary big'); go.dataset.auto = 1;
     return this._frame(m.name, m.desc, h('div', 'setup', h('div', 'tcol', this._trackPick(() => S.trackId, v => { S.trackId = v; })), cfg), go, 'wide');
   }
   _champ() {
     const S = this.setup, cal = TRACKS.map((d, i) => { const e = h('li', '', h('i', '', String(i + 1)), this._outline(d.id), h('b', '', d.name)); e.style.setProperty('--t', d.color); return e; });
     const go = this._btn('INICIAR CAMPEONATO', () => { S.mode = 'gp'; this._save(); this.h.startRace({ mode: 'gp', trackId: TRACKS[0].id, laps: S.laps, bots: Math.max(1, S.bots), level: S.level, ability: S.ability }); }, 'primary big'); go.dataset.auto = 1;
-    return this._frame('GRAND PRIX', TRACKS.length + ' etapas. Quem somar mais pontos leva a taça.', [h('ol', 'cal', cal), h('div', 'ptsrow', h('label', '', 'Pontos por posição'), h('div', '', GP_POINTS.map((p, i) => h('span', '', h('small', '', (i + 1) + 'º'), String(p))))), h('div', 'cfg', this._step('Voltas por etapa', () => S.laps, v => { S.laps = v; }, 1, 5), this._step('Bots', () => Math.max(1, S.bots), v => { S.bots = v; }, 1, 9), this._levels(() => S.level, v => { S.level = v; }), this._abilityPick())], go);
+    return this._frame('GRAND PRIX', TRACKS.length + ' etapas. Quem somar mais pontos leva a taça.', [h('ol', 'cal', cal), h('div', 'ptsrow', h('label', '', 'Pontos por posição'), h('div', '', GP_POINTS.map((p, i) => h('span', '', h('small', '', (i + 1) + 'º'), String(p))))), h('div', 'cfg', h('div', 'duo', this._step('Voltas', () => S.laps, v => { S.laps = v; }, 1, 5), this._step('Bots', () => Math.max(1, S.bots), v => { S.bots = v; }, 1, 9)), this._levels(() => S.level, v => { S.level = v; }), this._abilityPick())], go);
   }
   _records() {
     const p = this.h.profile || {}, r = p.records || {};
@@ -184,7 +184,7 @@ export class UI {
   _settingsBody() {
     const s = this.h.settings, ap = () => { this.h.applySettings?.(); dispatchEvent(new Event('fr-settings')); this._save(); }, touch = document.body.classList.contains('touch');
     return h('div', 'cfg', this._seg('Qualidade', [['auto', 'Auto'], ['low', 'Baixa'], ['medium', 'Média'], ['high', 'Alta'], ['ultra', 'Ultra']], s.quality, v => { s.quality = v; this.h.setQuality?.(v); this._save(); }, 'wrap'), this._slider('Música', s.music ?? .6, v => { s.music = v; ap(); }), this._slider('Efeitos', s.sfx ?? .8, v => { s.sfx = v; ap(); }),
-      this._seg('Câmera', [[0, 'Próxima'], [1, 'Distante'], [2, 'Cockpit']], s.camera ?? 0, v => { s.camera = v; ap(); }), touch && this._seg('Direção no toque', [['buttons', 'Botões'], ['joystick', 'Joystick']], s.touchMode || 'buttons', v => { s.touchMode = v; ap(); }), touch && this._toggle('Aceleração automática', 'Libera o polegar direito para nitro e drift', s.autoThrottle, v => { s.autoThrottle = v; ap(); }),
+      this._seg('Câmera', [[0, 'Externa'], [1, 'Cockpit'], [2, 'Dinâmica']], s.camera ?? 0, v => { s.camera = v; ap(); }), touch && this._seg('Direção no toque', [['buttons', 'Botões'], ['joystick', 'Joystick']], s.touchMode || 'buttons', v => { s.touchMode = v; ap(); }), touch && this._toggle('Aceleração automática', 'Libera o polegar direito para nitro e drift', s.autoThrottle, v => { s.autoThrottle = v; ap(); }),
       this._toggle('Assistência de direção', 'Suaviza a entrada nas curvas', s.assist, v => { s.assist = v; ap(); }), this._toggle('Inverter inclinação no ar', null, s.invertPitch, v => { s.invertPitch = v; ap(); }), this._toggle('Tremor de câmera', null, s.shake, v => { s.shake = v; ap(); }), this._toggle('Mostrar FPS', null, s.showFps, v => { s.showFps = v; ap(); if (!v) this.setFps(''); }));
   }
   _settings() { return this._frame('CONFIGURAÇÕES', null, this._settingsBody()); }
@@ -229,8 +229,8 @@ export class UI {
     this.busy = true; this.netErrText = ''; this._drawOnline(true); try { await fn(this.h.net); } catch (e) { this.busy = false; this._netErr(e); return; } this.busy = false; if (this.screen === 'online') this._drawOnline(true);
   }
   _roomCfg(C, upd, players = 1) {
-    const box = h('div', 'cfg'), draw = () => box.replaceChildren(this._seg('Modo', [['race', 'Corrida'], ['battle', 'Battle'], ['elim', 'Elimination']], C.mode, v => upd({ mode: v })), this._step('Voltas', () => C.laps, v => upd({ laps: v }), 1, 5),
-      this._step('Participantes', () => C.total, v => { upd({ total: v, bots: Math.min(C.bots, v - players) }); draw(); }, Math.max(2, players), 10), this._step('Bots', () => C.bots, v => upd({ bots: v }), 0, () => C.total - players), this._levels(() => C.level, v => upd({ level: v }))); draw(); return box;
+    const box = h('div', 'cfg'), draw = () => box.replaceChildren(this._seg('Modo', [['race', 'Corrida'], ['battle', 'Battle'], ['elim', 'Elimination']], C.mode, v => upd({ mode: v }), 'wrap'), this._step('Voltas', () => C.laps, v => upd({ laps: v }), 1, 5),
+      h('div', 'duo', this._step('Participantes', () => C.total, v => { upd({ total: v, bots: Math.min(C.bots, v - players) }); draw(); }, Math.max(2, players), 10), this._step('Bots', () => C.bots, v => upd({ bots: v }), 0, () => C.total - players)), this._levels(() => C.level, v => upd({ level: v }))); draw(); return box;
   }
   _copy(text, ok, src) {
     const bad = () => { this.toast('Cópia bloqueada: selecione o texto e copie', 'bad'); try { const r = document.createRange(); r.selectNodeContents(src); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch { /* ignore */ } };
@@ -246,7 +246,7 @@ export class UI {
       const C = this.room, code = attr(h('input', 'txt code'), { type: 'text', maxlength: 12, placeholder: 'CÓDIGO', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': 'Código da sala' }); code.value = this.joinCode; on(code, () => { this.joinCode = code.value = code.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); }, 'input');
       const join = () => { const c = this.joinCode.trim(); if (!c) { code.focus(); return; } this._net(n => n.joinRoom(c, this._me())); }; on(code, e => { if (e.key === 'Enter') join(); }, 'keydown');
       const jb = this._btn(this.busy ? 'CONECTANDO…' : 'ENTRAR', join, this.joinCode ? 'primary' : ''), cb = this._btn(this.busy ? 'CONECTANDO…' : 'CRIAR SALA', () => this._net(n => n.createRoom({ ...this._me(), config: { ...C } })), 'primary big'); jb.disabled = cb.disabled = this.busy;
-      B.replaceChildren(st, ...(err ? [err] : []), h('div', 'join', h('h2', '', 'Entrar em uma sala'), h('div', '', code, jb)), h('div', 'mk', h('h2', '', 'Criar sala'), h('div', 'setup', h('div', 'tcol', this._trackPick(() => C.trackId, v => { C.trackId = v; })), h('div', '', this._roomCfg(C, p => Object.assign(C, p)), cb)))); return;
+      B.replaceChildren(st, ...(err ? [err] : []), h('div', 'join', h('h2', '', 'Entrar em uma sala'), h('div', '', code, jb)), h('div', 'mk', h('h2', '', 'Criar sala'), h('div', 'setup', h('div', 'tcol', this._trackPick(() => C.trackId, v => { C.trackId = v; })), h('div', '', this._roomCfg(C, p => Object.assign(C, p)), h('div', 'mkf', cb))))); return;
     }
     const C = { ...R.config }, me = R.players.find(p => p.id === R.myId), others = R.players.filter(p => !p.isHost), allReady = others.every(p => p.ready), upd = p => { Object.assign(C, p); try { this.h.net.setConfig(p); } catch (e) { this._netErr(e); } };
     this._accent(C.trackId); const codeEl = h('b', 'rcode', R.code), linkEl = h('span', 'rlink', R.link || '');

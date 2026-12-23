@@ -135,17 +135,17 @@ export class Track {
     this.kN = gaussClosed(this.kN, 1, 3); this.kR = gaussClosed(this.kR, 1, 3);
     const toS = i => (cum[Math.min(i, m)] / total) * this.length;
     this.gaps = []; this.loops = []; this.tunnels = []; this.boosts = []; this.rings = []; this.obstacles = []; this.branches = []; this.gates = []; this.jumps = [];
-    let g, l, tn, br, rp;
+    let g, l, tn, br, rp, lR;
     for (const k of b.marks) {
       const s = toS(k.i) + (k.ds || 0);
       if (k.type === 'ramp') rp = s;
       else if (k.type === 'gap') g = s;
       else if (k.type === 'gapEnd') { this.gaps.push({ s0: g, s1: s }); this.jumps.push({ ramp: rp, s0: g, s1: s }); }
-      else if (k.type === 'loop') l = s; else if (k.type === 'loopEnd') this.loops.push({ s0: l, s1: s, R: b.marks.find(q => q.type === 'loop').R });
+      else if (k.type === 'loop') { l = s; lR = k.R; } else if (k.type === 'loopEnd') this.loops.push({ s0: l, s1: s, R: lR });
       else if (k.type === 'tunnel') tn = s; else if (k.type === 'tunnelEnd') this.tunnels.push({ s0: tn, s1: s });
       else if (k.type === 'boost') this.boosts.push({ s, x: k.x || 0, w: k.w || 7, len: 14 });
       else if (k.type === 'ring') this.rings.push({ s, x: k.x || 0, y: k.y ?? 8, r: k.r || 6 });
-      else if (k.type === 'obst') this.obstacles.push({ s, kind: k.kind, x: k.x || 0, amp: k.amp ?? 9, speed: k.speed || 1, phase: k.phase || 0, hw: k.hw || 3, hl: k.hl || 2, h: k.h || 5 });
+      else if (k.type === 'obst') this.obstacles.push({ s, kind: k.kind, x: k.x || 0, amp: k.kind === 'crusher' ? 0 : k.amp ?? 9, speed: k.speed || 1, phase: k.phase || 0, hw: k.hw || 3, hl: k.hl || 2, h: k.h || 5 });
       else if (k.type === 'gate') this.gates.push({ s });
       else if (k.type === 'branch') br = { s0: s, side: k.side || 1, off: k.off || 34, h: k.h || 0, w: k.w || 13 };
       else if (k.type === 'branchEnd') this.branches.push({ ...br, s1: s });

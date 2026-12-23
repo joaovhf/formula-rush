@@ -62,7 +62,7 @@ export class BotDriver {
     let vt = 400, kmax = 0; const grip = sh.C.grip * W.grip * (sh.fx.stabil > 0 ? 1.8 : 1);
     for (let d = 10; d < 40 + v * 1.25; d += 14) {
       const k = Math.abs(line.k(s + d)); kmax = Math.max(kmax, k); if (k < 5e-4) continue;
-      const vc = Math.sqrt(grip * 44 / k) * (.86 + .14 * L.precision) * P.brave; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 62 * Math.max(0, d - v * L.react)));
+      const vc = Math.sqrt(grip * 30 / k) * (.86 + .14 * L.precision) * P.brave; vt = Math.min(vt, Math.sqrt(vc * vc + 2 * 62 * Math.max(0, d - v * L.react)));
     }
     this.vT = Math.min(vt, sh.C.top * L.pace * P.brave * (1 + (L.pace > .95 ? .6 : .12) * (sh.boost > 0 || sh.nitro || sh.draft > .3 ? 1 : 0)) * (L.pace >= .97 ? 1.03 : 1));
     // --- lateral target
@@ -86,7 +86,7 @@ export class BotDriver {
       if (Math.abs(x - ox) < m) { const l = ox - m, r = ox + m; x = l < -w ? r : r > w ? l : Math.abs(sh.x - l) < Math.abs(sh.x - r) ? l : r; }
       if (Math.abs(sh.x - ox) < o.hw + 1.8 && u > 0 && u < v * .35) danger = true;
     }
-    this.tx = x;
+    { const w = tr.widthAt(la) / 2 - 4.2; this.tx = clamp(x, -w, w); }
     // --- energy and drift
     const straight = kmax < .0035, last = sh.lap >= W.laps - 1, spare = sh.energy > (last ? 25 : 48 / P.nitro); let jump = false; for (const g of tr.gaps) { const u = tr.delta(g.s0, s); if (u > 0 && u < 70) jump = true; }
     if (this.wantN) this.wantN = sh.energy > 3 && kmax < .0055; else this.wantN = straight && spare && !jump && this.rng() < L.nitro * .5;

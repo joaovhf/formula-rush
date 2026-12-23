@@ -56,7 +56,7 @@ vec3 applyFog(vec3 c, vec3 w){
   return mix(c,skyAt(normalize(vec3(v.x,max(v.y,0.)+.04,v.z)),3.),f);
 }
 vec3 lit(vec3 alb, vec3 n, float wrap){ float d=max(0.,(dot(n,uSun)+wrap)/(1.+wrap)); return alb*(mix(uAmbB,uAmbT,n.y*.5+.5)+uSunC*d); }
-vec3 triN(vec3 p, vec3 n){ vec3 b=abs(n); b=b*b*b; b/=b.x+b.y+b.z; return texture2D(uN,p.zy).rgb*b.x+texture2D(uN,p.xz).rgb*b.y+texture2D(uN,p.xy).rgb*b.z; }
+vec3 triN(vec3 p, vec3 n){ vec3 b=abs(n)+1e-3; b=b*b*b; b/=b.x+b.y+b.z; return texture2D(uN,p.zy).rgb*b.x+texture2D(uN,p.xz).rgb*b.y+texture2D(uN,p.xy).rgb*b.z; }
 vec3 bump(vec3 n, vec3 wp, float h){ vec3 dx=dFdx(wp),dy=dFdy(wp); vec3 r1=cross(dy,n),r2=cross(n,dx); float dt=dot(dx,r1); vec3 g=sign(dt)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(dt)*n-g); }
 `;
 const OUT = `

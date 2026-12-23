@@ -1,9 +1,9 @@
 // Shared game data: vehicle classes, abilities, bot levels, quality presets, palettes.
 export const CLASSES = {
-  speedster: { id: 'speedster', name: 'SPEEDSTER', desc: 'Velocidade final extrema, traseira nervosa.', stats: { speed: 98, accel: 78, handling: 60, stability: 45, mass: 50 }, top: 139, accel: 43, turn: 1.12, grip: 3.6, stab: 5, mass: .85 },
-  agile: { id: 'agile', name: 'AGILE', desc: 'Cirúrgico nas curvas, resposta instantânea.', stats: { speed: 80, accel: 92, handling: 98, stability: 66, mass: 40 }, top: 131.5, accel: 52, turn: 1.42, grip: 5.2, stab: 7, mass: .75 },
-  heavy: { id: 'heavy', name: 'HEAVY', desc: 'Blindado e estável: quem bate nele, voa.', stats: { speed: 88, accel: 62, handling: 58, stability: 98, mass: 98 }, top: 135.5, accel: 38, turn: 1.12, grip: 4.7, stab: 11, mass: 1.7 },
-  balanced: { id: 'balanced', name: 'BALANCED', desc: 'Equilíbrio total para qualquer circuito.', stats: { speed: 86, accel: 80, handling: 80, stability: 78, mass: 65 }, top: 134.5, accel: 46, turn: 1.26, grip: 4.5, stab: 8, mass: 1 },
+  speedster: { id: 'speedster', name: 'SPEEDSTER', desc: 'Velocidade final extrema, traseira nervosa.', stats: { speed: 98, accel: 78, handling: 60, stability: 45, mass: 50 }, top: 139, accel: 43, turn: 1.12, grip: 5.2, stab: 5, mass: .85 },
+  agile: { id: 'agile', name: 'AGILE', desc: 'Cirúrgico nas curvas, resposta instantânea.', stats: { speed: 80, accel: 92, handling: 98, stability: 66, mass: 40 }, top: 131.5, accel: 52, turn: 1.42, grip: 7.8, stab: 7, mass: .75 },
+  heavy: { id: 'heavy', name: 'HEAVY', desc: 'Blindado e estável: quem bate nele, voa.', stats: { speed: 88, accel: 62, handling: 58, stability: 98, mass: 98 }, top: 135.5, accel: 38, turn: 1.12, grip: 7, stab: 11, mass: 1.7 },
+  balanced: { id: 'balanced', name: 'BALANCED', desc: 'Equilíbrio total para qualquer circuito.', stats: { speed: 86, accel: 80, handling: 80, stability: 78, mass: 65 }, top: 134.5, accel: 46, turn: 1.26, grip: 6.7, stab: 8, mass: 1 },
 };
 export const ABILITIES = [
   { id: 'overdrive', name: 'NITRO OVERDRIVE', short: 'OVERDRIVE', desc: 'Nitro sem gastar energia por 2,5 s.', cooldown: 22, color: '#ff9a2b' },

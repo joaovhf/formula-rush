@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>vehicles</title><style>body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+// ?mode=garage|chase|front&cls=&livery=&q=low|medium|high   window.shot(opts) renders one frame
+import * as THREE from 'three'; import { buildShip, glowUniforms } from '../js/vehicles.js'; import { Garage } from '../js/garage.js'; import { QUALITY } from '../js/config.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'; import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'; import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'; import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+const q = new URLSearchParams(location.search), Q = QUALITY[q.get('q') || 'high'], W = innerWidth, H = innerHeight;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = Q.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(r.domElement); r.info.autoReset = false;
+const g = new Garage(r, Q), s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, W / H, .1, 500); s.background = new THREE.Color('#070a14'); s.fog = new THREE.FogExp2('#0a1020', .006); s.environment = g.scene.environment; s.environmentIntensity = .5;
+const road = new THREE.Mesh(new THREE.PlaneGeometry(22, 300), new THREE.MeshStandardMaterial({ color: '#15181f', roughness: .35, metalness: .4 })); road.rotation.x = -Math.PI / 2; road.position.y = -1.1; road.receiveShadow = true; s.add(road);
+for (const [x, c] of [[-11, '#ff2bd6'], [11, '#19e3ff']]) { const m = new THREE.Mesh(new THREE.BoxGeometry(.3, .4, 300), new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(2.5) })); m.position.set(x, 0, 0); s.add(m); }
+const sun = new THREE.DirectionalLight('#cfe0ff', 1.6); sun.position.set(14, 30, 10); sun.castShadow = true; s.add(sun, new THREE.HemisphereLight('#40588a', '#101018', .8));
+const ships = {}; let scene = null, c2 = null;
+const comp = new EffectComposer(r), rp = new RenderPass(s, cam); comp.addPass(rp); comp.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), .35, .5, 1)); comp.addPass(new OutputPass());
+window.shot = (o) => {
+  const t0 = performance.now(); let tri = 0;
+  if (o.mode === 'garage') { g.setLook(o.look); if (o.yaw !== undefined) g.yaw = o.yaw; for (let i = 0; i < (o.steps ?? 60); i++) g.update(.03); scene = g.scene; c2 = g.camera; tri = g.ship.triangles; }
+  else {
+    Object.assign(glowUniforms.uC1.value, new THREE.Color('#19e3ff')); glowUniforms.uC2.value.set('#ff2bd6'); glowUniforms.uAmt.value = 1; glowUniforms.uS.value = o.s ?? 5;
+    for (const k in ships) ships[k].group.visible = false; const list = o.looks || [o.look]; list.forEach((l, i) => { const sh = ships[i] = ships[i] || buildShip(l, Q); s.add(sh.group); sh.setLook(l); sh.group.visible = true; sh.group.position.x = (i - (list.length - 1) / 2) * 5.2; const st = { throttle: 1, speed: 120, brake: 0, steer: 0, nitro: false, boost: 0, ...(o.ship || {}) }; for (let n = 0; n < 30; n++) sh.update(st, .03, 1 + n * .03); tri += sh.triangles; });
+    scene = s; c2 = cam; const p = o.cam || { chase: [0, 3.6, -9.5], front: [4.6, 2.1, 7], rear: [-3.6, 1.6, -7] }[o.mode]; cam.fov = o.fov || (o.mode === 'chase' ? 62 : 40); cam.updateProjectionMatrix(); cam.position.set(...p); cam.lookAt(...(o.at || (o.mode === 'chase' ? [0, .8, 6] : [0, 0, 0])));
+  }
+  r.info.reset(); if (Q.post) { rp.scene = scene; rp.camera = c2; comp.render(); } else r.render(scene, c2); return { tri, calls: r.info.render.calls, ms: Math.round(performance.now() - t0) };
+};
+window.ready = 1;
+</script>

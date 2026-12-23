@@ -60,7 +60,7 @@ void main(){
   vec2 uv=vUv, asp=vec2(uRes.x/uRes.y,1.); float glow=0.;
   if(uShock.w>0.){ // expanding lens ring, uShock=(x,y,progress,strength)
     vec2 d=(uv-uShock.xy)*asp; float r=length(d), R=uShock.z*1.15, w=.05+.12*uShock.z, k=exp(-pow((r-R)/w,2.))*(1.-uShock.z)*uShock.w;
-    uv-=normalize(d+1e-5)/asp*k*.075; glow=k; }
+    uv-=normalize(d+1e-5)/asp*k*.045; glow=k; }
   // focus sits a little above the centre, where the road vanishes
   vec2 c=uv-vec2(.5,.54); float r=length(c*vec2(asp.x*.62,1.)), edge=smoothstep(.2,.78,r);
   float amt=edge*(uSpeed*.055+uNitro*.05), ca=(.0009+uSpeed*.0022+uNitro*.0028+uHit*.012+glow*.012)*smoothstep(.06,.75,r);
@@ -82,7 +82,7 @@ void main(){
   col+=texture2D(tBloom,uv-c*amt*.5).rgb*uBloom;
   #endif
   col*=1.+glow*.6;
-  float l=dot(col,vec3(.2126,.7152,.0722)); col=mix(col,vec3(l)*vec3(1.25,.86,.8),uHit*.65); col+=vec3(.55,.07,.03)*uHit*uHit*(.15+edge);
+  float l=dot(col,vec3(.2126,.7152,.0722)); col=mix(col,vec3(l)*vec3(1.25,.86,.8),uHit*.5); col+=vec3(.16,.012,.006)*uHit*uHit*smoothstep(.35,1.05,r);
   col+=uFlash;
   col*=1.-smoothstep(.35,1.15,r)*(.5+.16*uSpeed);
   col=srgb(aces(max(col,0.)));

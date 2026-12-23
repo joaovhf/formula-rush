@@ -22,6 +22,10 @@ r.info.autoReset = false;
 window.shot = (s, tm = 12, over = 0) => { const f = track.frame(s); if (over) { cam.position.set(f.p.x, f.p.y + over, f.p.z - over * 1.4); cam.up.set(0, 1, 0); cam.lookAt(track.bounds.getCenter(new THREE.Vector3())); } else { track.point(s - 10, 0, 4.5, cam.position); cam.up.copy(f.N); cam.lookAt(track.point(s + 14, 0, 2.6)); }
   track.point(s, 0, 1.4, ball.position); ball.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.R.clone().negate(), f.N, f.T)); if (env.sun) { const o = env.sun.userData.offset; env.sun.target.position.copy(ball.position); env.sun.position.copy(ball.position).add(o); env.sun.target.updateMatrixWorld(); }
   env.update(tm, .016, cam.position); r.info.reset(); comp ? comp.render() : r.render(scene, cam); return { calls: r.info.render.calls, tris: r.info.render.triangles, ms: Math.round(ms), len: Math.round(track.length) }; };
+// clearance audit: any solid scenery closer than `far` metres to the racing volume
+window.audit = (step = 40, far = 26) => { const rc = new THREE.Raycaster(), hits = {}, bad = [], objs = []; scene.updateMatrixWorld(true); env.group.traverse(o => { if (o.isMesh && !['sky', 'traffic', 'freighters', 'plume', 'beams', 'veils', 'holograms', 'lightfalls'].includes(o.name)) objs.push(o); }); rc.far = far;
+  for (let s = 0; s < track.length; s += step) { const f = track.frame(s); for (const k of [-1, 0, 1]) { const o = track.point(s, k * f.w / 2, 3).clone(); for (const [a, b] of [[1, 0], [-1, 0], [0, -1], [0, 1], [.7, .7], [-.7, .7], [.7, -.7], [-.7, -.7]]) { const d = f.R.clone().multiplyScalar(a).addScaledVector(f.N, b).normalize(); rc.set(o, d); const h = rc.intersectObjects(objs, false)[0]; if (h) { hits[h.object.name] = (hits[h.object.name] || 0) + 1; bad.push([Math.round(s), h.object.name, Math.round(h.distance)]); } } rc.set(o, f.T); } }
+  return { hits, bad: bad.slice(0, 12) }; };
 shot(s0); window.ready = true;
 if (P.get('live')) { let a = performance.now(), s = s0; r.setAnimationLoop(t => { s += Math.min(.05, (t - a) / 1000) * 110; a = t; shot(s, t / 1000); }); }
 </script>

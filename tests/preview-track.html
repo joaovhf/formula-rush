@@ -1,0 +1,32 @@
+<!doctype html><meta charset="utf-8"><title>preview track</title><style>body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+<!-- ?t=neon&s=1100&q=high&x=0&y=4.5&back=10&look=0&time=3&bloom=1 ; window.shot({s,...}) re-renders -->
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Track } from '../js/track.js'; import { trackById } from '../js/tracks.js'; import { QUALITY } from '../js/config.js';
+import { buildTrackMesh } from '../js/trackmesh.js';
+const q = Object.fromEntries(new URLSearchParams(location.search)), Q = QUALITY[q.q || 'high'];
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement); r.info.autoReset = false;
+const scene = new THREE.Scene(), col = { neon: 0x070a18, ice: 0x0c1c2a, volcano: 0x1a0a06, alien: 0x0a1418, orbital: 0x020308 };
+const track = new Track(trackById(q.t || 'neon')); window.track = track;
+const bg = col[track.def.theme]; scene.background = new THREE.Color(bg); scene.fog = new THREE.FogExp2(bg, .0011);
+scene.add(new THREE.HemisphereLight(0x8fa8ff, 0x201428, .7)); const d = new THREE.DirectionalLight(0xcfd8ff, 1.1); d.position.set(.4, 1, .3); scene.add(d);
+if (Q.env) { scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .03).texture; scene.environmentIntensity = .35; }
+let t0 = performance.now(); const tm = buildTrackMesh(track, Q); window.tm = tm; window.buildMs = performance.now() - t0; scene.add(tm.group);
+const cam = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, .3, 5000);
+const comp = new EffectComposer(r); comp.addPass(new RenderPass(scene, cam)); comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), .5, .5, 1)); comp.addPass(new OutputPass());
+window.shot = (o = {}) => {
+  o = { s: 100, x: 0, y: 4.5, back: 10, look: 0, time: 3, bloom: Q.bloom ? 1 : 0, ...q, ...o }; for (const k in o) if (k !== 't' && k !== 'q') o[k] = +o[k];
+  const f = track.frame(o.s - o.back); track.point(o.s - o.back, o.x, o.y, cam.position); cam.up.copy(f.N);
+  if (o.ty !== undefined) cam.lookAt(track.point(o.s, o.tx || 0, o.ty)); else cam.lookAt(cam.position.clone().addScaledVector(f.T, o.look ? -10 : 10).addScaledVector(f.N, -.8));
+  tm.update(o.time, cam.position); tm.setObstacleTime(o.time); r.info.reset(); if (o.bloom) comp.render(); else r.render(scene, cam); if (o.bloom) { r.info.reset(); const a = r.getRenderTarget(); void a; }
+  return { calls: r.info.render.calls, tris: r.info.render.triangles };
+};
+window.count = o => { shot({ ...o, bloom: 0 }); return { calls: r.info.render.calls, tris: r.info.render.triangles, buildMs: buildMs | 0 }; };
+shot(); window.ready = true;
+</script>
