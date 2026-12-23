@@ -1,0 +1,36 @@
+name: Multiplayer pela internet
+# Two separate machines race each other over WebRTC. Runs by hand, or when the network code or this test changes.
+on:
+  workflow_dispatch:
+    inputs: { url: { description: 'Endereço do jogo (vazio = cópia local em cada máquina)', required: false, default: '' } }
+  push: { branches: [main], paths: ['js/net.js', 'tests/internet.cjs', '.github/workflows/internet.yml'] }
+permissions: { contents: read }
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    outputs: { c: '${{ steps.c.outputs.c }}' }
+    steps:
+      - id: c
+        run: echo "c=$(tr -dc 'A-HJ-NP-Z2-9' < /dev/urandom | head -c 6)" >> "$GITHUB_OUTPUT"
+  host: &side
+    needs: code
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs: { res: '${{ steps.r.outputs.res }}' }
+    env: { CODE: '${{ needs.code.outputs.c }}', URL: "${{ inputs.url || 'http://localhost:8100/' }}", ROLE: '${{ github.job }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save --no-audit --no-fund playwright && npx playwright install --with-deps chromium
+      - id: r
+        run: |
+          node server/static.js 8100 & sleep 1
+          node tests/internet.cjs "$ROLE" "$CODE" "$URL"
+  guest: *side
+  compare:
+    needs: [host, guest]
+    runs-on: ubuntu-latest
+    env: { A: '${{ needs.host.outputs.res }}', B: '${{ needs.guest.outputs.res }}' }
+    steps:
+      - run: echo "host  $A"; echo "guest $B"; test -n "$A" && test "$A" = "$B"
