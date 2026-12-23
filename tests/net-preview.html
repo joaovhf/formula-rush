@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><title>net preview</title>
+<script src="../vendor/peerjs.min.js"></script>
+<body style="background:#0a0d14;color:#cfe;font:14px monospace"><pre id=o>net-preview</pre>
+<script type=module>
+import * as N from "../js/net.js"; window.N=N;
+const net=window.net=N.createNet(), log=window.log=[]; window.interps={}; window.rx=[];
+for(const e of ["room","status","error","closed","start","go","event","resync","peerLeft","peerBack","kicked"]) net.on(e,d=>{log.push({e,t:net.now(),d:structuredClone(d)}); o.textContent=e+" "+JSON.stringify(d).slice(0,300)+"\n"+o.textContent.slice(0,4000)});
+net.on("states",p=>{for(const s of p.ships){(interps[s.id]||=new N.RemoteInterp()).push(s); rx.push({from:p.from,id:s.id,t:s.t,rx:s.rx,x:s.pos[0],score:s.score})}});
+window.ready=true;
+</script>

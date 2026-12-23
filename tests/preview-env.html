@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>preview env</title><style>body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Track } from '../js/track.js'; import { trackById } from '../js/tracks.js'; import { QUALITY } from '../js/config.js'; import { buildEnvironment } from '../js/environment.js';
+const P = new URLSearchParams(location.search), Q = QUALITY[P.get('q') || 'high'], track = new Track(trackById(P.get('t') || 'neon'));
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = Q.shadows; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.append(r.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(78, innerWidth / innerHeight, .3, 9000);
+let t0 = performance.now(); const env = buildEnvironment(track, scene, Q, r); const ms = performance.now() - t0;
+// plain ribbon
+const pos = [], nor = [], idx = [], n = track.n; for (let i = 0; i <= n; i++) { const f = track.frame(i * track.ds); for (const k of [-1, 1]) { const p = track.point(i * track.ds, k * f.w / 2, 0); pos.push(p.x, p.y, p.z); nor.push(f.N.x, f.N.y, f.N.z); } if (i < n && !track.inGap(i * track.ds)) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
+const road = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x20242c, roughness: .32, metalness: .65, side: 2 })); road.receiveShadow = true; scene.add(road);
+for (const k of [-1, 1]) { const L = []; for (let i = 0; i <= n; i++) L.push(track.point(i * track.ds, k * track.width[i % n] / 2, .4)); scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(L), new THREE.LineBasicMaterial({ color: new THREE.Color(k < 0 ? track.def.color : track.def.color2).multiplyScalar(3) }))); }
+const s0 = +(P.get('s') || 300), ball = new THREE.Mesh(new THREE.CapsuleGeometry(1.1, 4, 8, 24).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xb01020, metalness: .85, roughness: .22 })); ball.castShadow = true; scene.add(ball);
+let comp = null; if (Q.post && P.get('bloom') !== '0') { comp = new EffectComposer(r); comp.addPass(new RenderPass(scene, cam)); comp.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), .45, .5, .95)); comp.addPass(new OutputPass()); }
+r.info.autoReset = false;
+window.shot = (s, tm = 12, over = 0) => { const f = track.frame(s); if (over) { cam.position.set(f.p.x, f.p.y + over, f.p.z - over * 1.4); cam.up.set(0, 1, 0); cam.lookAt(track.bounds.getCenter(new THREE.Vector3())); } else { track.point(s - 10, 0, 4.5, cam.position); cam.up.copy(f.N); cam.lookAt(track.point(s + 14, 0, 2.6)); }
+  track.point(s, 0, 1.4, ball.position); ball.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.R.clone().negate(), f.N, f.T)); if (env.sun) { const o = env.sun.userData.offset; env.sun.target.position.copy(ball.position); env.sun.position.copy(ball.position).add(o); env.sun.target.updateMatrixWorld(); }
+  env.update(tm, .016, cam.position); r.info.reset(); comp ? comp.render() : r.render(scene, cam); return { calls: r.info.render.calls, tris: r.info.render.triangles, ms: Math.round(ms), len: Math.round(track.length) }; };
+shot(s0); window.ready = true;
+if (P.get('live')) { let a = performance.now(), s = s0; r.setAnimationLoop(t => { s += Math.min(.05, (t - a) / 1000) * 110; a = t; shot(s, t / 1000); }); }
+</script>

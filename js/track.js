@@ -3,7 +3,7 @@
 // Every surface query in the game (physics, AI, rendering) goes through this class.
 import * as THREE from 'three';
 
-export const GRAVITY = 26;
+export const GRAVITY = 40;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -62,7 +62,7 @@ export class TrackBuilder {
     return this;
   }
   // ramp, missing surface, landing slope. The gap follows a ballistic arc for `v` m/s.
-  jump({ ramp = 60, angle = 12, gap = 90, v = 70, land = 110 } = {}) {
+  jump({ ramp = 60, angle = 12, gap = 90, v = 90, land = 110 } = {}) {
     const d = this.dir, sl = Math.tan(angle * Math.PI / 180), y2 = -GRAVITY / (v * v);
     const run = (len, slopeAt) => { const n = Math.round(len / 4), st = len / n; for (let i = 0; i < n; i++) { this.p = this.p.clone().addScaledVector(d, st); this.p.y += slopeAt((i + .5) / n) * st; this.emit(this.p); } };
     this.mark('ramp'); run(ramp, t => sl * smooth(t * 1.35));
@@ -186,7 +186,7 @@ export class Track {
   branchAt(br, s) {
     const u = this.wrap(s - br.s0), L = br.s1 - br.s0; if (u > L) return null;
     const e = Math.min(90, L * .3), k = smooth(u / e) * smooth((L - u) / e), in0 = this.widthAt(s) / 2 - br.w / 2;
-    return { x: br.side * (in0 + (br.off - in0) * k), y: br.h * k, w: br.w, k };
+    return { x: br.side * (in0 + (br.off - in0) * k), y: br.h * smooth((k - .5) * 2), w: br.w, k };
   }
   // moving obstacle offset at race time t
   obstacleX(o, t) { return o.x + (o.kind === 'gate' ? 0 : Math.sin(t * o.speed + o.phase) * o.amp); }
