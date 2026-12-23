@@ -23,12 +23,21 @@ export class RaceCamera {
       this.dist += (want - this.dist) * k(3.5); const back = this.back ? -1 : 1;
       this.pos.copy(sh.rpos).addScaledVector(this.dir, -this.dist * back).addScaledVector(this.up, h);
       if (dyn) this.pos.addScaledVector(this.r.crossVectors(this.dir, this.up), -sh.steer * 1.5);
+      this.confine(sh);
       c.position.copy(this.pos); c.up.copy(this.up); this.a.copy(sh.rpos).addScaledVector(this.dir, 14 * back).addScaledVector(this.up, dyn ? 1.4 : 1.7); c.lookAt(this.a);
       if (dyn) c.rotateZ(-sh.steer * .06);
     }
     this.shake = Math.max(0, this.shake - dt * 2.4); const s = (this.shake * this.shake * .5 + nit * .025 + Math.max(0, sp - .85) * .035) * (allowShake ? 1 : 0);
     if (s > 0) { const t = this.t * 38; c.position.addScaledVector(this.up, Math.sin(t * 1.3) * s * .5); c.rotateZ(Math.sin(t * .9) * s * .045); c.rotateX(Math.sin(t * 1.7) * s * .03); }
     this.fov += (fov - this.fov) * k(4); if (Math.abs(c.fov - this.fov) > .01) { c.fov = this.fov; c.updateProjectionMatrix(); }
+  }
+  // keep the camera between the barriers (and under the roof in tunnels) so it never cuts through structures
+  confine(sh) {
+    const tr = this.track, f = this.cf ||= tr.frame(0); if (sh.airborne && sh.y > 5) return;
+    const s = tr.project(this.pos, sh.s - this.dist * (this.back ? -1 : 1), f), tun = tr.inTunnel(s) || tr.inTunnel(sh.s); let cx = 0, hw = f.w / 2 - (tun ? 1.4 : .4);
+    if (sh.lane) { const b = tr.branches[sh.lane - 1], q = b && tr.branchAt(b, s); if (q) { cx = q.x; hw = Math.max(b.w / 2 + 1.5, 0); if (Math.abs(q.x) - b.w / 2 < f.w / 2) return; } }
+    this.a.subVectors(this.pos, f.p); const x = this.a.dot(f.R), y = this.a.dot(f.N), nx = clamp(x, cx - hw, cx + hw), top = tun ? 6.2 : 1e3, ny = clamp(y, sh.lane ? -1e3 : .9, top);
+    this.pos.addScaledVector(f.R, nx - x).addScaledVector(f.N, ny - y);
   }
   // attract mode: alternates trackside, orbit and low chase shots
   cinematic(sh, dt) {
